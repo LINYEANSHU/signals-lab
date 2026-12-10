@@ -373,3 +373,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .snapshot-io { display: flex; flex-direction: column; gap: 6px; }
 .snapshot-msg { font-size: 11px; color: #4d7c43; }
 .snapshot-msg.snapshot-err { color: #b3452f; }
+
+/* ---- 直接点击放置 / 交互光标与挑战校验清单 ---- */
+.pz-placing, .pz-placing .nsewdrag, .spec-clickable .nsewdrag { cursor: crosshair !important; }
+.challenge-checks { display: flex; flex-direction: column; gap: 5px; }

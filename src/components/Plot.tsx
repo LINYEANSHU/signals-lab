@@ -139,11 +139,15 @@ export function Plot({ data, layout, height = 240, onClick, onReady, className, 
       const ya = fl.yaxis
       if (px < xa._offset || px > xa._offset + xa._length) return
       if (py < ya._offset || py > ya._offset + ya._length) return
-      const dx = xa.range[0] + ((px - xa._offset) / xa._length) * (xa.range[1] - xa.range[0])
-      const dy = ya.range[1] - ((py - ya._offset) / ya._length) * (ya.range[1] - ya.range[0])
-      cb({ points: [{ x: dx, y: dy }] })
+      const dx = typeof xa.p2d === 'function'
+        ? xa.p2d(px - xa._offset)
+        : xa.range[0] + ((px - xa._offset) / xa._length) * (xa.range[1] - xa.range[0])
+      const dy = typeof ya.p2d === 'function'
+        ? ya.p2d(py - ya._offset)
+        : ya.range[1] - ((py - ya._offset) / ya._length) * (ya.range[1] - ya.range[0])
+      if (isFinite(dx) && isFinite(dy)) cb({ points: [{ x: dx, y: dy }] })
     }
-    gdEl.addEventListener('pointerdown', onDown)
+    gdEl.addEventListener('pointerdown', onDown, true)
     gdEl.addEventListener('click', domClick)
     // 容器晚于首帧展开时（如 3D 曲面），延迟补一次完整重绘（gl3d 的 scene 需要重新布局）。
     // 仅 3D 轨迹需要该兜底；2D 图由 ResizeObserver 处理尺寸变化，
@@ -155,7 +159,7 @@ export function Plot({ data, layout, height = 240, onClick, onReady, className, 
     const t1 = is3d ? window.setTimeout(() => render(false), 180) : 0
     return () => {
       active = false
-      gdEl.removeEventListener('pointerdown', onDown)
+      gdEl.removeEventListener('pointerdown', onDown, true)
       gdEl.removeEventListener('click', domClick)
       window.clearTimeout(t1)
     }

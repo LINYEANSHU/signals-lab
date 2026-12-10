@@ -1,11 +1,12 @@
 // 模块七：采样定理与混叠实验室
 // 连续信号以 fs 采样 → 频谱周期重复（混叠=重叠）→ 理想 sinc 插值重建对比
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Plot } from '../components/Plot'
 import { Badge, Btn, Field, Panel, Select, Slider, SnapshotIO, TextInput, Toggle, Note } from '../components/ui'
 import { ExpSection, Explanation, Tex } from '../components/Tex'
 import { LabLayout } from '../components/LabLayout'
 import { useI18n, pickLabel, pickNote, listSep } from '../i18n'
+import { playSignal, stopAudio } from '../lib/audio'
 import { compileSignal, makeSampler, usedParams, DEFAULT_PARAMS, PARAM_KEYS, type Params } from '../lib/parser'
 import { sampleCT, ndft, linspace, maxAbs } from '../lib/numeric'
 import { sampleGrid, sincInterp, aliasFreq, energyBandwidth, SAMPLE_CHALLENGE, samplingChallenge } from '../lib/sampling'
@@ -32,6 +33,9 @@ export default function SamplingLab() {
   const [showRecon, setShowRecon] = useState(true)
   const [challenge, setChallenge] = useState(false)
   const [prediction, setPrediction] = useState(0)
+  const [playingWhich, setPlayingWhich] = useState<'orig' | 'recon' | null>(null)
+
+  useEffect(() => () => stopAudio(), [])
 
   // 预设切换：表达式与参数跟随预设（混叠读数按主频率 f0/b 计算）
   const applyPreset = (p: SamplingPreset) => {
@@ -354,7 +358,45 @@ export default function SamplingLab() {
       <Panel title={t('sampling.ctlPanel')}>
         <Slider label={t('sampling.fsSlider')} min={0.5} max={40} step={0.1} value={fs} onChange={setFs} unit="Hz" />
         <Toggle checked={showRecon} onChange={setShowRecon} label={t('sampling.showRecon')} />
-        <Note>{t('sampling.ctlNote')}</Note>
+        {dense && recon && (
+          <div className="btn-row">
+            <Btn
+              tone={playingWhich === 'orig' ? 'accent' : 'default'}
+              onClick={() => {
+                if (playingWhich === 'orig') {
+                  stopAudio()
+                  return
+                }
+                setPlayingWhich('orig')
+                playSignal(dense.re, {
+                  dt: dense.dt,
+                  pitchScale: 110,
+                  onEnd: () => setPlayingWhich((cur) => (cur === 'orig' ? null : cur)),
+                })
+              }}
+            >
+              {playingWhich === 'orig' ? t('ui.audioStop') : t('sampling.playOrig')}
+            </Btn>
+            <Btn
+              tone={playingWhich === 'recon' ? 'accent' : 'default'}
+              onClick={() => {
+                if (playingWhich === 'recon') {
+                  stopAudio()
+                  return
+                }
+                setPlayingWhich('recon')
+                playSignal(recon.y.re, {
+                  dt: dense.dt,
+                  pitchScale: 110,
+                  onEnd: () => setPlayingWhich((cur) => (cur === 'recon' ? null : cur)),
+                })
+              }}
+            >
+              {playingWhich === 'recon' ? t('ui.audioStop') : t('sampling.playRecon')}
+            </Btn>
+          </div>
+        )}
+        <Note>{t('sampling.ctlNote')} {t('sampling.audioHint')}</Note>
       </Panel>
       <Panel title={t('sampling.challenge.title')}>
         {!challenge ? (

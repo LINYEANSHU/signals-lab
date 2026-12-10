@@ -8,7 +8,9 @@ import { LabLayout } from '../components/LabLayout'
 import { useI18n, pickLabel, pickNote, listSep } from '../i18n'
 import { compileSignal, makeSampler, type Domain } from '../lib/parser'
 import { bool, deferApply, num, numTuple3, str } from '../lib/snapshot'
-import { linspace, unwrap, cx, cAdd, cMul, cDiv, type Cx } from '../lib/numeric'
+import { linspace, unwrap, maxAbs, cx, cAdd, cMul, cDiv, type Cx } from '../lib/numeric'
+import { playSignal, stopAudio } from '../lib/audio'
+import { FILTER_CHALLENGE, evaluateFilterChallenge } from '../lib/challenges'
 import {
   ctPoles,
   ctZeros,
@@ -52,7 +54,11 @@ export default function SystemLab() {
   const [show3d, setShow3d] = useState(false)
   const [dB, setDb] = useState(false)
   const [unwrapPhase, setUnwrapPhase] = useState(true)
-  const [placePoles, setPlacePoles] = useState(false)
+  const [placeMode, setPlaceMode] = useState<'off' | 'poles' | 'zeros'>('off')
+  const [filterChallenge, setFilterChallenge] = useState(false)
+  const [playingWhich, setPlayingWhich] = useState<'in' | 'out' | null>(null)
+
+  useEffect(() => () => stopAudio(), [])
 
   const [inputKind, setInputKind] = useState<'impulse' | 'step' | 'sin' | 'custom'>('step')
   const [fIn, setFIn] = useState(0.5)
@@ -250,8 +256,30 @@ export default function SystemLab() {
       showlegend: false,
       hoverinfo: 'skip',
     })
+    // 放置模式下添加透明点击捕获网格，保证 s/z 平面任意区域点击流畅
+    if (placeMode !== 'off') {
+      const gx: number[] = []
+      const gy: number[] = []
+      const xs = linspace(viewRange.x[0], viewRange.x[1], 9)
+      const ys = linspace(viewRange.y[0], viewRange.y[1], 9)
+      for (let i = 0; i < xs.length; i++) {
+        for (let j = 0; j < ys.length; j++) {
+          gx.push(xs[i])
+          gy.push(ys[j])
+        }
+      }
+      traces.push({
+        type: 'scatter',
+        mode: 'markers',
+        x: gx,
+        y: gy,
+        marker: { size: 18, opacity: 0 },
+        showlegend: false,
+        hoverinfo: 'none',
+      })
+    }
     return traces
-  }, [domain, pz, roc, viewRange, t])
+  }, [domain, pz, roc, viewRange, placeMode, t])
 
   const pzLayout = useMemo(() => {
     const title = domain === 'ct' ? t('sys.pzTitleCt') : t('sys.pzTitleDt')
@@ -261,21 +289,79 @@ export default function SystemLab() {
     })
   }, [domain, viewRange, t])
 
-  // 点击放置共轭极点对
+  // 点击放置共轭极点对或共轭零点对
   function onPzClick(ev: unknown) {
-    if (!placePoles) return
+    if (placeMode === 'off') return
     const pts = (ev as { points?: { x: number; y: number }[] }).points
     if (!pts || pts.length === 0) return
     const x = pts[0].x
     const y = Math.abs(pts[0].y ?? 0)
-    if (domain === 'ct') {
-      setSysCT((s) => ({ ...s, a: [1, -2 * x, x * x + y * y] }))
+    if (!isFinite(x) || !isFinite(y)) return
+    if (placeMode === 'poles') {
+      if (domain === 'ct') {
+        setSysCT((s) => ({ ...s, a: [1, -2 * x, x * x + y * y] }))
+      } else {
+        const rawR = Math.hypot(x, y)
+        const scale = rawR > 1.45 ? 1.45 / rawR : 1
+        const cx_ = x * scale
+        const cy_ = y * scale
+        setSysDT((s) => ({ ...s, a: [-2 * cx_, cx_ * cx_ + cy_ * cy_] }))
+      }
     } else {
-      const r = Math.min(Math.hypot(x, y), 1.45)
-      const th = Math.atan2(y, Math.abs(x) < 1e-9 ? r : Math.abs(x))
-      setSysDT((s) => ({ ...s, a: [-2 * r * Math.cos(th), r * r] }))
+      if (domain === 'ct') {
+        setSysCT((s) => {
+          if (Math.abs(s.a[0]) < 1e-12) {
+            // 一阶分母时放单实零点以保持真分式
+            return { ...s, b: [0, 1, -x] }
+          }
+          const r2 = x * x + y * y
+          // 尽量保持直流增益约 1 且系数落在滑杆范围内
+          let k = Math.abs(s.a[2]) > 0.1 && r2 > 0.1 ? Math.abs(s.a[2]) / r2 : 1
+          const maxK = Math.min(
+            2,
+            Math.abs(x) > 1e-6 ? 5 / (2 * Math.abs(x)) : 2,
+            r2 > 1e-6 ? 10 / r2 : 2,
+          )
+          k = Math.max(0.05, Math.min(k, maxK))
+          return { ...s, b: [k, -2 * k * x, k * r2] }
+        })
+      } else {
+        const rawR = Math.hypot(x, y)
+        const scale = rawR > 1.45 ? 1.45 / rawR : 1
+        const cx_ = x * scale
+        const cy_ = y * scale
+        const r2 = cx_ * cx_ + cy_ * cy_
+        const maxK = Math.min(
+          1,
+          Math.abs(cx_) > 1e-6 ? 4 / (2 * Math.abs(cx_)) : 1,
+          r2 > 1e-6 ? 4 / r2 : 1,
+        )
+        const k = Math.max(0.05, maxK)
+        setSysDT((s) => ({ ...s, b: [k, -2 * k * cx_, k * r2] }))
+      }
     }
   }
+
+  // ---- 滤波器设计挑战 ----
+  const startFilterChallenge = () => {
+    setDomain('ct')
+    setPresetId('custom')
+    setRocMode('causal')
+    setDb(false)
+    setPlaceMode('zeros')
+    setFilterChallenge(true)
+    deferApply(() => {
+      setSysCT({
+        b: [...FILTER_CHALLENGE.initialB] as SysCT['b'],
+        a: [...FILTER_CHALLENGE.initialA] as SysCT['a'],
+      })
+    })
+  }
+
+  const challengeEval = useMemo(
+    () => evaluateFilterChallenge(sysCT.b, sysCT.a, domain === 'ct' && rocMode === 'causal' && roc.stable),
+    [sysCT, domain, rocMode, roc.stable],
+  )
 
   // ---- 频率响应 ----
   const freqResp = useMemo(() => {
@@ -294,8 +380,8 @@ export default function SystemLab() {
     return { omegas, mag, ph: unwrapPhase ? unwrap(ph) : ph, W }
   }, [domain, sysCT, sysDT, dSys.dB, unwrapPhase])
 
-  const freqTraces = useMemo(
-    () => [
+  const freqTraces = useMemo(() => {
+    const traces: unknown[] = [
       {
         type: 'scatter',
         mode: 'lines',
@@ -306,9 +392,31 @@ export default function SystemLab() {
         fill: dB ? undefined : 'tozeroy',
         fillcolor: dB ? undefined : C.spectrumFill,
       },
-    ],
-    [freqResp, dB, domain],
-  )
+    ]
+    if (filterChallenge && domain === 'ct') {
+      const passY = dB ? 20 * Math.log10(FILTER_CHALLENGE.minPassGain) : FILTER_CHALLENGE.minPassGain
+      const stopY = dB ? 20 * Math.log10(FILTER_CHALLENGE.maxStopGain) : FILTER_CHALLENGE.maxStopGain
+      traces.push(
+        {
+          type: 'scatter',
+          mode: 'markers',
+          x: [FILTER_CHALLENGE.passW],
+          y: [passY],
+          marker: { color: challengeEval.passOk ? '#2f6b3a' : '#8a5f06', size: 10, symbol: 'triangle-up' },
+          name: t('sys.challenge.targetPass'),
+        },
+        {
+          type: 'scatter',
+          mode: 'markers',
+          x: [FILTER_CHALLENGE.stopW],
+          y: [stopY],
+          marker: { color: challengeEval.stopOk ? '#2f6b3a' : '#b3261e', size: 10, symbol: 'triangle-down' },
+          name: t('sys.challenge.targetStop'),
+        },
+      )
+    }
+    return traces
+  }, [freqResp, dB, domain, filterChallenge, challengeEval.passOk, challengeEval.stopOk, t])
 
   const phaseTraces = useMemo(
     () => [
@@ -562,6 +670,8 @@ export default function SystemLab() {
     inExpr,
     simT,
     simN,
+    placeMode,
+    filterChallenge,
   })
   const snapshotApply = (d: Record<string, unknown>) => {
     const dom = str(d, 'domain', domain, ['ct', 'dt']) as Domain
@@ -590,6 +700,8 @@ export default function SystemLab() {
       setInExpr(str(d, 'inExpr', inExpr))
       setSimT(num(d, 'simT', simT, 2, 14))
       setSimN(Math.round(num(d, 'simN', simN, 32, 200)))
+      setPlaceMode(str(d, 'placeMode', placeMode, ['off', 'poles', 'zeros']) as typeof placeMode)
+      setFilterChallenge(bool(d, 'filterChallenge', false))
     })
   }
 
@@ -597,10 +709,17 @@ export default function SystemLab() {
     <div className="charts">
       <div className="grid-2">
         <div className="chart-card" data-plate={t('sys.plate')}>
-          <Plot data={pzTraces} layout={pzLayout} height={310} onClick={onPzClick} />
+          <Plot
+            data={pzTraces}
+            layout={pzLayout}
+            height={310}
+            className={placeMode !== 'off' ? 'pz-placing' : undefined}
+            onClick={onPzClick}
+          />
           <div className="chart-footer">
             {roc.stable ? <Badge tone="ok">{t('sys.badgeStable')}</Badge> : <Badge tone="err">{t('sys.badgeUnstable')}</Badge>}
-            {placePoles && <Badge tone="info">{t('sys.badgePlaceHint')}</Badge>}
+            {placeMode === 'poles' && <Badge tone="info">{t('sys.badgePlaceHint')}</Badge>}
+            {placeMode === 'zeros' && <Badge tone="info">{t('sys.badgePlaceZerosHint')}</Badge>}
           </div>
         </div>
         <div className="chart-card">
@@ -668,7 +787,17 @@ export default function SystemLab() {
         </Panel>
       )}
       <Panel title={t('sys.pzPanel')}>
-        <Toggle checked={placePoles} onChange={setPlacePoles} label={t('sys.placePoles')} />
+        <Field label={t('sys.placeMode')}>
+          <SegBtns
+            options={[
+              { value: 'off', label: t('sys.placeOff') },
+              { value: 'poles', label: t('sys.placePolesShort') },
+              { value: 'zeros', label: t('sys.placeZerosShort') },
+            ]}
+            value={placeMode}
+            onChange={(v) => setPlaceMode(v as typeof placeMode)}
+          />
+        </Field>
         <Field label={t('sys.rocChoose')}>
           <SegBtns
             options={[
@@ -726,6 +855,112 @@ export default function SystemLab() {
           <Slider label={t('sys.simT')} min={2} max={14} step={0.5} value={simT} onChange={setSimT} unit="s" />
         ) : (
           <Slider label={t('sys.simN')} min={32} max={200} step={1} value={simN} onChange={(v) => setSimN(Math.round(v))} />
+        )}
+        {sim.kind !== 'err' && (
+          <div className="btn-row">
+            {sim.u && (
+              <Btn
+                tone={playingWhich === 'in' ? 'accent' : 'default'}
+                onClick={() => {
+                  if (playingWhich === 'in') {
+                    stopAudio()
+                    return
+                  }
+                  setPlayingWhich('in')
+                  const opts =
+                    sim.kind === 'ct'
+                      ? {
+                          dt: sim.t.length > 1 ? sim.t[1] - sim.t[0] : 0.002,
+                          pitchScale: 440,
+                          onEnd: () => setPlayingWhich((cur) => (cur === 'in' ? null : cur)),
+                        }
+                      : {
+                          passDuration: sim.u!.length / 2400,
+                          onEnd: () => setPlayingWhich((cur) => (cur === 'in' ? null : cur)),
+                        }
+                  playSignal(sim.u!, opts)
+                }}
+              >
+                {playingWhich === 'in' ? t('ui.audioStop') : t('sys.playInput')}
+              </Btn>
+            )}
+            <Btn
+              tone={playingWhich === 'out' ? 'accent' : 'default'}
+              onClick={() => {
+                if (playingWhich === 'out') {
+                  stopAudio()
+                  return
+                }
+                setPlayingWhich('out')
+                const peakU = sim.u ? maxAbs(sim.u) : 0
+                const peakY = maxAbs(sim.y)
+                const refPeak = peakU > 1e-9 && peakY < peakU ? peakU : undefined
+                const opts =
+                  sim.kind === 'ct'
+                    ? {
+                        dt: sim.t.length > 1 ? sim.t[1] - sim.t[0] : 0.002,
+                        pitchScale: 440,
+                        refPeak,
+                        onEnd: () => setPlayingWhich((cur) => (cur === 'out' ? null : cur)),
+                      }
+                    : {
+                        passDuration: sim.y.length / 2400,
+                        refPeak,
+                        onEnd: () => setPlayingWhich((cur) => (cur === 'out' ? null : cur)),
+                      }
+                playSignal(sim.y, opts)
+              }}
+            >
+              {playingWhich === 'out' ? t('ui.audioStop') : domain === 'ct' ? t('sys.playOutput') : t('sys.playOutputDt')}
+            </Btn>
+          </div>
+        )}
+      </Panel>
+      <Panel title={t('sys.challenge.title')}>
+        {!filterChallenge ? (
+          <Btn onClick={startFilterChallenge}>{t('sys.challenge.start')}</Btn>
+        ) : (
+          <>
+            <Note>
+              {t('sys.challenge.goal', {
+                passW: FILTER_CHALLENGE.passW,
+                minPassGain: FILTER_CHALLENGE.minPassGain,
+                stopW: FILTER_CHALLENGE.stopW,
+                maxStopGain: FILTER_CHALLENGE.maxStopGain,
+              })}
+            </Note>
+            {domain !== 'ct' ? (
+              <Badge tone="warn">{t('sys.challenge.switchToCt')}</Badge>
+            ) : (
+              <div className="challenge-checks" role="status">
+                <Badge tone={challengeEval.stable ? 'ok' : 'err'}>
+                  {challengeEval.stable ? '✓ ' : '✗ '}
+                  {t('sys.challenge.checkStable')}
+                </Badge>
+                <Badge tone={challengeEval.passOk ? 'ok' : 'warn'}>
+                  {challengeEval.passOk ? '✓ ' : '✗ '}
+                  {t('sys.challenge.checkPass', {
+                    w: FILTER_CHALLENGE.passW,
+                    v: challengeEval.passGain.toFixed(3),
+                    target: FILTER_CHALLENGE.minPassGain,
+                  })}
+                </Badge>
+                <Badge tone={challengeEval.stopOk ? 'ok' : 'warn'}>
+                  {challengeEval.stopOk ? '✓ ' : '✗ '}
+                  {t('sys.challenge.checkStop', {
+                    w: FILTER_CHALLENGE.stopW,
+                    v: challengeEval.stopGain.toFixed(3),
+                    target: FILTER_CHALLENGE.maxStopGain,
+                  })}
+                </Badge>
+                {challengeEval.complete && <Badge tone="ok">{t('sys.challenge.complete')}</Badge>}
+              </div>
+            )}
+            <div className="btn-row">
+              <Btn onClick={startFilterChallenge}>{t('sys.challenge.reset')}</Btn>
+              <Btn onClick={() => setFilterChallenge(false)}>{t('sys.challenge.leave')}</Btn>
+            </div>
+          </>
         )}
       </Panel>
       <Panel title={t('sys.viewOpts')}>

@@ -1,10 +1,11 @@
 // 模块一：傅里叶变换实验室（CTFT / DTFT）
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Plot } from '../components/Plot'
-import { Badge, Field, NumberField, Panel, SegBtns, Select, Slider, SnapshotIO, TextInput, Toggle, Note } from '../components/ui'
+import { Badge, Btn, Field, NumberField, Panel, SegBtns, Select, Slider, SnapshotIO, TextInput, Toggle, Note } from '../components/ui'
 import { ExpSection, Explanation, KV, Tex } from '../components/Tex'
 import { LabLayout } from '../components/LabLayout'
 import { useI18n, pickLabel, pickNote } from '../i18n'
+import { playSignal, stopAudio } from '../lib/audio'
 import {
   compileSignal,
   makeSampler,
@@ -56,6 +57,9 @@ export default function FourierLab() {
   const [unit, setUnit] = useState<'rad' | 'hz'>('rad')
   const [wmax, setWmax] = useState(preset.wmax ?? 25)
   const [unwrapPhase, setUnwrapPhase] = useState(true)
+  const [playingAudio, setPlayingAudio] = useState(false)
+
+  useEffect(() => () => stopAudio(), [])
 
   // 切换预设 / 切换时域类型 → 应用预设参数
   useEffect(() => {
@@ -393,6 +397,27 @@ export default function FourierLab() {
         {!compiled.ok && <div className="expr-error">✗ {compiled.error}</div>}
         {compiled.ok && sampled && sampled.nonFinite > 0 && (
           <div className="expr-warn">⚠ {t('fourier.singularWarn', { n: sampled.nonFinite })}</div>
+        )}
+        {sampled && (
+          <div className="btn-row">
+            <Btn
+              tone={playingAudio ? 'accent' : 'default'}
+              onClick={() => {
+                if (playingAudio) {
+                  stopAudio()
+                  return
+                }
+                setPlayingAudio(true)
+                const opts =
+                  domain === 'ct'
+                    ? { dt: sampled.dt, pitchScale: 140, onEnd: () => setPlayingAudio(false) }
+                    : { passDuration: sampled.re.length / 2400, onEnd: () => setPlayingAudio(false) }
+                playSignal(sampled.re, opts)
+              }}
+            >
+              {playingAudio ? t('ui.audioStop') : domain === 'ct' ? t('fourier.listenCt') : t('fourier.listenDt')}
+            </Btn>
+          </div>
         )}
         <div className="help-list">
           <span>{t('fourier.helpSymbols')}</span>

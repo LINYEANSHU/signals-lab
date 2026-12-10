@@ -22,7 +22,7 @@ const TABS = [
 type TabId = (typeof TABS)[number]['id']
 
 function currentTab(): TabId {
-  const h = window.location.hash.replace('#', '')
+  const h = window.location.hash.replace(/^#/, '').split('?')[0]
   return (TABS.find((t) => t.id === h)?.id ?? 'fourier') as TabId
 }
 

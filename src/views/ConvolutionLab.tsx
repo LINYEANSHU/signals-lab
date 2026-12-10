@@ -2,11 +2,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Plotly from 'plotly.js-dist-min'
 import { Plot } from '../components/Plot'
-import { Badge, Btn, Panel, SegBtns, Select, Slider, SnapshotIO, Note } from '../components/ui'
+import { Badge, Btn, Field, Panel, SegBtns, Select, Slider, SnapshotIO, TextInput, Note } from '../components/ui'
 import { ExpSection, Explanation, Tex } from '../components/Tex'
 import { LabLayout } from '../components/LabLayout'
 import { useI18n, pickLabel, pickNote, listSep } from '../i18n'
-import { compileSignal, makeSampler, DEFAULT_PARAMS, PARAM_KEYS, type Domain, type Params } from '../lib/parser'
+import { compileSignal, makeSampler, usedParams, DEFAULT_PARAMS, PARAM_KEYS, type Domain, type Params } from '../lib/parser'
 import { bool, deferApply, num, numRecord, str } from '../lib/snapshot'
 import { sampleCT, sampleDT, ndft, linspace, convolve, type Sampled } from '../lib/numeric'
 import { CT_CONV, DT_CONV, type ConvPreset } from '../lib/presets'
@@ -22,19 +22,46 @@ export default function ConvolutionLab() {
   const [presetId, setPresetId] = useState(CT_CONV[0].id)
   const preset: ConvPreset = useMemo(() => presets.find((p) => p.id === presetId) ?? presets[0], [presets, presetId])
 
+  const [xExpr, setXExpr] = useState(preset.xExpr)
+  const [hExpr, setHExpr] = useState(preset.hExpr)
   const [params, setParams] = useState<Params>({ ...DEFAULT_PARAMS, ...preset.params })
   const [playing, setPlaying] = useState(true)
   const [speed, setSpeed] = useState(1)
   const [scrub, setScrub] = useState(0)
 
   useEffect(() => {
+    setXExpr(preset.xExpr)
+    setHExpr(preset.hExpr)
     setParams({ ...DEFAULT_PARAMS, ...preset.params })
     kRef.current = 0
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [presetId, domain])
 
-  const cx_ = useMemo(() => compileSignal(preset.xExpr), [preset])
-  const ch_ = useMemo(() => compileSignal(preset.hExpr), [preset])
+  // 空格键切换播放 / 暂停（输入框/按钮聚焦时不劫持）
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' && e.key !== ' ') return
+      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
+      const el = e.target as HTMLElement | null
+      if (el) {
+        const tag = el.tagName
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || el.isContentEditable) return
+      }
+      e.preventDefault()
+      setPlaying((p) => !p)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const cx_ = useMemo(() => compileSignal(xExpr), [xExpr])
+  const ch_ = useMemo(() => compileSignal(hExpr), [hExpr])
+  const symbols = useMemo(() => {
+    const all = new Set<string>()
+    if (cx_.ok) for (const s of cx_.symbols) all.add(s)
+    if (ch_.ok) for (const s of ch_.symbols) all.add(s)
+    return usedParams([...all])
+  }, [cx_, ch_])
 
   // ---- 采样 ----
   const S: { x: Sampled | null; h: Sampled | null } = useMemo(() => {
@@ -88,6 +115,8 @@ export default function ConvolutionLab() {
   const snapshotBuild = () => ({
     domain,
     presetId,
+    xExpr,
+    hExpr,
     params: { ...params },
     speed,
     playing,
@@ -102,6 +131,8 @@ export default function ConvolutionLab() {
     setPresetId(restoredPreset.id)
     // 等 [presetId, domain] 的预设副作用先跑完，再覆盖为导入值
     deferApply(() => {
+      setXExpr(str(d, 'xExpr', restoredPreset.xExpr))
+      setHExpr(str(d, 'hExpr', restoredPreset.hExpr))
       setParams(numRecord(d, 'params', PARAM_KEYS, { ...DEFAULT_PARAMS, ...restoredPreset.params }) as Params)
       setSpeed(num(d, 'speed', speed, 0.25, 4))
       setPlaying(bool(d, 'playing', playing))
@@ -374,10 +405,41 @@ export default function ConvolutionLab() {
         />
         <Note>{pickNote(lang, preset)}</Note>
       </Panel>
-      {Object.keys(preset.params ?? {}).length > 0 && (
+      <Panel title={t('conv.exprPanel')}>
+        <Field label={domain === 'ct' ? t('conv.xLabelCt') : t('conv.xLabelDt')}>
+          <TextInput value={xExpr} onChange={setXExpr} placeholder={domain === 'ct' ? 'rect(t/tau)' : 'delta(n)'} />
+        </Field>
+        {!cx_.ok && <div className="expr-error">✗ {cx_.error}</div>}
+        <Field label={domain === 'ct' ? t('conv.hLabelCt') : t('conv.hLabelDt')}>
+          <TextInput value={hExpr} onChange={setHExpr} placeholder={domain === 'ct' ? 'exp(-a*t)*u(t)' : 'pow(a, n)*u(n)'} />
+        </Field>
+        {!ch_.ok && <div className="expr-error">✗ {ch_.error}</div>}
+      </Panel>
+      {symbols.length > 0 && (
         <Panel title={t('common.params')}>
-          <Slider label={t('conv.tauSlider')} min={0.1} max={4} step={0.01} value={params.tau} onChange={(v) => setParams((p) => ({ ...p, tau: v }))} />
-          <Slider label={t('conv.aSlider')} min={0.1} max={4} step={0.01} value={params.a} onChange={(v) => setParams((p) => ({ ...p, a: v }))} />
+          {symbols.map((k) => {
+            const cfg: Record<string, { min: number; max: number; step: number; label: string }> = {
+              tau: { min: 0.1, max: 4, step: 0.01, label: t('conv.tauSlider') },
+              a: { min: 0.1, max: 4, step: 0.01, label: t('conv.aSlider') },
+              b: { min: 0.1, max: 4, step: 0.01, label: 'b' },
+              f0: { min: 0.1, max: 6, step: 0.05, label: 'f₀' },
+              w0: { min: 0.05, max: 3, step: 0.01, label: 'ω₀' },
+              t0: { min: -2, max: 2, step: 0.05, label: 't₀' },
+              L: { min: 1, max: 16, step: 1, label: 'L' },
+            }
+            const c = cfg[k] ?? { min: 0.1, max: 4, step: 0.01, label: k }
+            return (
+              <Slider
+                key={k}
+                label={c.label}
+                min={c.min}
+                max={c.max}
+                step={c.step}
+                value={params[k as keyof Params]}
+                onChange={(v) => setParams((p) => ({ ...p, [k]: v }))}
+              />
+            )
+          })}
         </Panel>
       )}
       <Panel title={t('common.animPanel')}>
@@ -407,6 +469,7 @@ export default function ConvolutionLab() {
           }}
           fmt={(v) => `${((v / Math.max(1, Ny - 1)) * 100).toFixed(0)}%`}
         />
+        <Note>{t('conv.spaceHint')}</Note>
       </Panel>
       <Panel title={t('conv.steps')}>
         <div className="legend-list">

@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { decodeSnapshot, encodeSnapshot, readCheckpoint, writeCheckpoint } from '../lib/snapshot'
+import {
+  buildShareUrl,
+  decodeSharePayload,
+  decodeSnapshot,
+  encodeSnapshot,
+  parseShareHash,
+  readCheckpoint,
+  writeCheckpoint,
+} from '../lib/snapshot'
 import { useI18n } from '../i18n'
 
 /** 左侧/通用卡片容器 */
@@ -210,6 +218,9 @@ export function SnapshotIO({
   const [tone, setTone] = useState<'ok' | 'err'>('ok')
   const fileRef = useRef<HTMLInputElement | null>(null)
   const timerRef = useRef<number>(0)
+  const applyRef = useRef(apply)
+  const lastShareRef = useRef<string | null>(null)
+  applyRef.current = apply
   const { t } = useI18n()
 
   useEffect(() => () => window.clearTimeout(timerRef.current), [])
@@ -219,6 +230,53 @@ export function SnapshotIO({
     setTone(t)
     window.clearTimeout(timerRef.current)
     timerRef.current = window.setTimeout(() => setMsg(''), 2600)
+  }
+
+  // 自动检测地址栏 #<view>?s=<encoded> 并应用分享快照（挂载时及外部 hashchange）
+  useEffect(() => {
+    const tryApplyHash = () => {
+      const { tab, encoded } = parseShareHash(window.location.hash)
+      if (tab !== view || !encoded || encoded === lastShareRef.current) return
+      lastShareRef.current = encoded
+      const data = decodeSharePayload(encoded, view)
+      if (!data) {
+        show(t('ui.shareInvalid'), 'err')
+        return
+      }
+      try {
+        applyRef.current(data)
+        show(t('ui.shareLoaded'))
+      } catch {
+        show(t('ui.ioImportFail'), 'err')
+      }
+    }
+    tryApplyHash()
+    window.addEventListener('hashchange', tryApplyHash)
+    return () => window.removeEventListener('hashchange', tryApplyHash)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view])
+
+  const doShare = () => {
+    try {
+      const { encoded, hash, url } = buildShareUrl(view, build())
+      lastShareRef.current = encoded
+      try {
+        window.history.replaceState(null, '', hash)
+      } catch {
+        window.location.hash = hash
+      }
+      const clip = navigator.clipboard
+      if (clip && typeof clip.writeText === 'function') {
+        void clip
+          .writeText(url)
+          .then(() => show(t('ui.shareCopied')))
+          .catch(() => show(t('ui.shareUpdated')))
+      } else {
+        show(t('ui.shareUpdated'))
+      }
+    } catch {
+      show(t('ui.shareFail'), 'err')
+    }
   }
 
   const saveLocal = () => {
@@ -300,6 +358,11 @@ export function SnapshotIO({
         </Btn>
         <Btn onClick={() => fileRef.current?.click()} title={t('ui.ioImportTitle')}>
           {t('ui.ioImport')}
+        </Btn>
+      </div>
+      <div className="btn-row">
+        <Btn tone="accent" onClick={doShare} title={t('ui.shareLinkTitle')}>
+          {t('ui.shareLink')}
         </Btn>
       </div>
       <input

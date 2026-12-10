@@ -47,6 +47,74 @@ export function decodeSnapshot(text: string, expectedView: string): Record<strin
   }
 }
 
+/* ---------------- URL 分享链接（UTF-8 base64url） ---------------- */
+
+function utf8ToBase64Url(str: string): string {
+  const bytes = new TextEncoder().encode(str)
+  let bin = ''
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i])
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+function base64UrlToUtf8(encoded: string): string | null {
+  if (!encoded || !/^[A-Za-z0-9_-]+$/.test(encoded)) return null
+  try {
+    const pad = (4 - (encoded.length % 4)) % 4
+    const b64 = encoded.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat(pad)
+    const bin = atob(b64)
+    const bytes = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return null
+  }
+}
+
+/** 编码分享快照：{ v: 1, view, data } → UTF-8 base64url */
+export function encodeSharePayload(view: string, data: Record<string, unknown>): string {
+  return utf8ToBase64Url(JSON.stringify({ v: SNAPSHOT_VERSION, view, data }))
+}
+
+/** 解码分享快照并校验版本与视图；非法时返回 null */
+export function decodeSharePayload(encoded: string, expectedView: string): Record<string, unknown> | null {
+  const txt = base64UrlToUtf8(encoded)
+  if (!txt) return null
+  try {
+    const o = JSON.parse(txt) as unknown
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return null
+    const rec = o as Record<string, unknown>
+    if (rec.v !== SNAPSHOT_VERSION || rec.view !== expectedView) return null
+    const data = rec.data
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+    return data as Record<string, unknown>
+  } catch {
+    return null
+  }
+}
+
+/** 解析形如 `#<view>?s=<encoded>` 的 hash */
+export function parseShareHash(hash: string): { tab: string; encoded: string | null } {
+  const raw = hash.replace(/^#/, '')
+  const q = raw.indexOf('?')
+  if (q < 0) return { tab: raw, encoded: null }
+  const tab = raw.slice(0, q)
+  const params = new URLSearchParams(raw.slice(q + 1))
+  const s = params.get('s')
+  return { tab, encoded: s && s.length > 0 ? s : null }
+}
+
+/** 构造完整分享 URL 与 hash（`#<view>?s=<encoded>`） */
+export function buildShareUrl(
+  view: string,
+  data: Record<string, unknown>,
+  href?: string,
+): { encoded: string; hash: string; url: string } {
+  const encoded = encodeSharePayload(view, data)
+  const hash = `#${view}?s=${encoded}`
+  const base = (href ?? (typeof window !== 'undefined' ? window.location.href : '')).split('#')[0]
+  return { encoded, hash, url: `${base}${hash}` }
+}
+
 /** 读取有限数值字段并夹到 [min, max]，非法回退 fallback */
 export function num(o: Record<string, unknown>, key: string, fallback: number, min = -Infinity, max = Infinity): number {
   const v = o[key]

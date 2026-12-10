@@ -8,8 +8,9 @@ import { ExpSection, Explanation, Tex } from '../components/Tex'
 import { LabLayout } from '../components/LabLayout'
 import { useI18n, pickLabel } from '../i18n'
 import { compileSignal, makeSampler, usedParams, DEFAULT_PARAMS, PARAM_KEYS, type Params } from '../lib/parser'
-import { bool, deferApply, num, numRecord, str } from '../lib/snapshot'
+import { bool, deferApply, num, numArray2, numRecord, str } from '../lib/snapshot'
 import { sampleCT, ndft, linspace, cumulativeIntegral } from '../lib/numeric'
+import { RESONANCE_ROUNDS, checkResonanceHit, resonanceExpr } from '../lib/challenges'
 import { C, axis, baseLayout } from '../lib/plotTheme'
 
 const TAU = 2 * Math.PI
@@ -91,7 +92,7 @@ export default function FourierAnimation() {
   const preset = ANIM_PRESETS.find((p) => p.id === presetId) ?? ANIM_PRESETS[0]
   const [expr, setExpr] = useState(preset.expr)
   const [params, setParams] = useState<Params>({ ...DEFAULT_PARAMS, ...preset.params })
-  const [win] = useState<[number, number]>(preset.win)
+  const [win, setWin] = useState<[number, number]>(preset.win)
   const [wmax, setWmax] = useState(preset.wmax)
   const [w0, setW0] = useState(4.5)
   const [compare, setCompare] = useState(true)
@@ -100,15 +101,70 @@ export default function FourierAnimation() {
   const [speed, setSpeed] = useState(1)
   const [scrub, setScrub] = useState(0)
 
+  // 共振寻峰挑战状态
+  const [hunt, setHunt] = useState(false)
+  const [huntRoundIdx, setHuntRoundIdx] = useState(0)
+  const [huntFound, setHuntFound] = useState<[boolean, boolean]>([false, false])
+  const [huntProbed, setHuntProbed] = useState<Array<{ w: number; mag: number }>>([])
+  const huntRound = RESONANCE_ROUNDS[huntRoundIdx % RESONANCE_ROUNDS.length]
+  const huntComplete = hunt && huntFound[0] && huntFound[1]
+
+  const startHunt = useCallback((roundIdx: number) => {
+    const idx = ((roundIdx % RESONANCE_ROUNDS.length) + RESONANCE_ROUNDS.length) % RESONANCE_ROUNDS.length
+    const r = RESONANCE_ROUNDS[idx]
+    setHuntRoundIdx(idx)
+    setHunt(true)
+    setHuntFound([false, false])
+    setHuntProbed([])
+    setExpr(resonanceExpr(r))
+    setWin(r.win)
+    setWmax(r.wmax)
+    setW0(1.0)
+    setCompare(false)
+    kRef.current = 0
+  }, [])
+
+  const toggleHunt = (on: boolean) => {
+    if (on) {
+      startHunt(huntRoundIdx)
+    } else {
+      setHunt(false)
+      setExpr(preset.expr)
+      setParams({ ...DEFAULT_PARAMS, ...preset.params })
+      setWin(preset.win)
+      setWmax(preset.wmax)
+      kRef.current = 0
+    }
+  }
+
   useEffect(() => {
+    if (hunt) return
     setExpr(preset.expr)
     setParams({ ...DEFAULT_PARAMS, ...preset.params })
+    setWin(preset.win)
     setWmax(preset.wmax)
-    setW0(preset.id === 'sin' ? 4.5 : 4.5)
-    setW1(preset.id === 'sin' ? TAU * preset.params?.f0! : TAU * 1.5)
+    setW0(4.5)
+    setW1(preset.id === 'sin' ? TAU * (preset.params?.f0 ?? 2) : TAU * 1.5)
     kRef.current = 0
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [presetId])
+
+  // 空格键切换播放 / 暂停（输入框/按钮聚焦时不劫持）
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' && e.key !== ' ') return
+      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
+      const el = e.target as HTMLElement | null
+      if (el) {
+        const tag = el.tagName
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || el.isContentEditable) return
+      }
+      e.preventDefault()
+      setPlaying((p) => !p)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   const compiled = useMemo(() => compileSignal(expr), [expr])
   const symbols = compiled.ok ? usedParams(compiled.symbols) : []
@@ -168,6 +224,23 @@ export default function FourierAnimation() {
 
   const final0 = cum0 ? Math.hypot(cum0.Sre[N_ANIM], cum0.Sim[N_ANIM]) : 0
   const final1 = cum1 ? Math.hypot(cum1.Sre[N_ANIM], cum1.Sim[N_ANIM]) : 0
+
+  // 共振寻峰：记录探索点，并在扫到隐藏峰值时短暂驻留即判定找到
+  useEffect(() => {
+    if (!hunt || !cum0) return
+    setHuntProbed((prev) => {
+      if (prev.some((p) => Math.abs(p.w - w0) < 0.14)) return prev
+      const next = [...prev, { w: w0, mag: final0 }]
+      return next.length > 160 ? next.slice(next.length - 160) : next
+    })
+    const timer = window.setTimeout(() => {
+      setHuntFound((prev) => {
+        const next = checkResonanceHit(w0, huntRound.peaks, prev)
+        return next[0] === prev[0] && next[1] === prev[1] ? prev : next
+      })
+    }, 180)
+    return () => window.clearTimeout(timer)
+  }, [hunt, w0, final0, cum0, huntRound])
 
   // ---- gd 引用 ----
   const gdA = useRef<unknown>(null)
@@ -281,10 +354,20 @@ export default function FourierAnimation() {
   }, [playing, speed, draw])
 
   function jumpToPeak() {
-    if (!spectrum) return
+    if (!spectrum || (hunt && !huntComplete)) return
     let mi = 0
     for (let i = 0; i < spectrum.mag.length; i++) if (spectrum.mag[i] > spectrum.mag[mi]) mi = i
     setW0(Math.abs(spectrum.omegas[mi]))
+  }
+
+  // 点击频谱图 Plot D 直接跳转 ω₀
+  function onSpecClick(ev: unknown) {
+    const pts = (ev as { points?: { x: number; y: number }[] }).points
+    if (!pts || pts.length === 0) return
+    const x = pts[0].x
+    if (!isFinite(x)) return
+    const nextW = Math.min(wmax, Math.max(0, Math.abs(x)))
+    setW0(Math.round(nextW * 100) / 100)
   }
 
   // ---- 配置导入导出（JSON）----
@@ -292,6 +375,7 @@ export default function FourierAnimation() {
     presetId,
     expr,
     params: { ...params },
+    win: [...win],
     wmax,
     w0,
     compare,
@@ -299,15 +383,28 @@ export default function FourierAnimation() {
     speed,
     playing,
     frame: scrub,
+    hunt,
+    huntRoundIdx,
+    huntFound: [...huntFound],
   })
   const snapshotApply = (d: Record<string, unknown>) => {
     const pid = str(d, 'presetId', ANIM_PRESETS[0].id)
     const restoredPreset = ANIM_PRESETS.find((p) => p.id === pid) ?? ANIM_PRESETS[0]
+    const nextHunt = bool(d, 'hunt', false)
+    setHunt(nextHunt)
     setPresetId(restoredPreset.id)
     // 等 [presetId] 的预设副作用先跑完，再覆盖为导入值
     deferApply(() => {
-      setExpr(str(d, 'expr', restoredPreset.expr))
+      const rIdx = Math.round(num(d, 'huntRoundIdx', 0, 0, RESONANCE_ROUNDS.length - 1))
+      setHuntRoundIdx(rIdx)
+      const hf = Array.isArray(d.huntFound) && d.huntFound.length === 2
+        ? [Boolean(d.huntFound[0]), Boolean(d.huntFound[1])] as [boolean, boolean]
+        : ([false, false] as [boolean, boolean])
+      setHuntFound(hf)
+      setHuntProbed([])
+      setExpr(str(d, 'expr', nextHunt ? resonanceExpr(RESONANCE_ROUNDS[rIdx]) : restoredPreset.expr))
       setParams(numRecord(d, 'params', PARAM_KEYS, { ...DEFAULT_PARAMS, ...restoredPreset.params }) as Params)
+      setWin(numArray2(d, 'win', nextHunt ? RESONANCE_ROUNDS[rIdx].win : restoredPreset.win))
       setWmax(num(d, 'wmax', wmax, 2, 60))
       setW0(num(d, 'w0', w0, 0, 60))
       setCompare(bool(d, 'compare', compare))
@@ -369,21 +466,56 @@ export default function FourierAnimation() {
 
   const dataD = useMemo(() => {
     if (!spectrum) return []
-    return [
-      {
-        type: 'scatter',
-        mode: 'lines',
-        x: Array.from(spectrum.omegas),
-        y: Array.from(spectrum.mag),
-        line: { color: C.spectrum, width: 1.6 },
-        fill: 'tozeroy',
-        fillcolor: C.spectrumFill,
-        name: '|X(ω)|',
-      },
+    const hideSpectrum = hunt && !huntComplete
+    const baseTrace = hideSpectrum
+      ? {
+          type: 'scatter',
+          mode: 'markers',
+          x: huntProbed.flatMap((p) => (p.w > 0 ? [p.w, -p.w] : [0])),
+          y: huntProbed.flatMap((p) => (p.w > 0 ? [p.mag, p.mag] : [p.mag])),
+          marker: { color: C.spectrum, size: 6, opacity: 0.78 },
+          name: t('anim.hunt.probed'),
+        }
+      : {
+          type: 'scatter',
+          mode: 'lines',
+          x: Array.from(spectrum.omegas),
+          y: Array.from(spectrum.mag),
+          line: { color: C.spectrum, width: 1.6 },
+          fill: 'tozeroy',
+          fillcolor: C.spectrumFill,
+          name: '|X(ω)|',
+        }
+    const traces: unknown[] = [
+      baseTrace,
       { type: 'scatter', mode: 'markers', x: [], y: [], marker: { color: '#d4451f', size: 9, symbol: 'circle', line: { width: 1, color: '#000' } }, name: t('anim.trCurrentS') },
       { type: 'scatter', mode: 'markers', x: [], y: [], marker: { color: C.compare, size: 8, symbol: 'diamond' }, name: 'ω₁' },
     ]
-  }, [spectrum, t])
+    if (hunt && (huntFound[0] || huntFound[1])) {
+      const fx: number[] = []
+      const fy: number[] = []
+      for (let idx = 0; idx < 2; idx++) {
+        if (!huntFound[idx]) continue
+        const pw = huntRound.peaks[idx]
+        // 找到对应频谱幅值
+        let bi = 0
+        for (let i = 1; i < spectrum.omegas.length; i++) {
+          if (Math.abs(spectrum.omegas[i] - pw) < Math.abs(spectrum.omegas[bi] - pw)) bi = i
+        }
+        fx.push(pw, -pw)
+        fy.push(spectrum.mag[bi], spectrum.mag[bi])
+      }
+      traces.push({
+        type: 'scatter',
+        mode: 'markers',
+        x: fx,
+        y: fy,
+        marker: { color: '#2f6b3a', size: 12, symbol: 'star' },
+        name: t('anim.hunt.foundMarkers'),
+      })
+    }
+    return traces
+  }, [spectrum, hunt, huntComplete, huntProbed, huntFound, huntRound, t])
 
   // layout 用 useMemo 固定引用，避免动画每帧 setScrub 重渲染时反复触发 Plotly.react 全量重绘
   const layoutA = useMemo(
@@ -404,11 +536,11 @@ export default function FourierAnimation() {
   )
   const layoutD = useMemo(
     () =>
-      baseLayout(t('anim.ltD'), {
+      baseLayout(hunt && !huntComplete ? t('anim.ltDHunt') : t('anim.ltD'), {
         xaxis: axis('ω (rad/s)', { range: [-wmax, wmax] }),
         yaxis: axis('|X|', { range: dRange }),
       }),
-    [wmax, dRange, t],
+    [wmax, dRange, hunt, huntComplete, t],
   )
 
   const main = (
@@ -450,7 +582,14 @@ export default function FourierAnimation() {
           <Plot data={dataC} layout={layoutC} height={265} onReady={(gd) => (gdC.current = gd)} />
         </div>
         <div className="chart-card">
-          <Plot data={dataD} layout={layoutD} height={265} onReady={(gd) => (gdD.current = gd)} />
+          <Plot
+            data={dataD}
+            layout={layoutD}
+            height={265}
+            className="spec-clickable"
+            onReady={(gd) => (gdD.current = gd)}
+            onClick={onSpecClick}
+          />
         </div>
       </div>
     </div>
@@ -458,19 +597,53 @@ export default function FourierAnimation() {
 
   const aside = (
     <>
-      <Panel title={t('common.preset')}>
-        <Select
-          value={presetId}
-          onChange={setPresetId}
-          options={ANIM_PRESETS.map((p) => ({ value: p.id, label: pickLabel(lang, p) }))}
-        />
-        <Note>{lang === 'en' ? preset.hintEn : preset.hint}</Note>
+      <Panel title={t('anim.hunt.title')}>
+        <Toggle checked={hunt} onChange={toggleHunt} label={t('anim.hunt.toggle')} />
+        {hunt && (
+          <>
+            <Note>{t('anim.hunt.goal')}</Note>
+            <div className="challenge-checks" role="status">
+              <Badge tone={huntFound[0] ? 'ok' : 'info'}>
+                {huntFound[0]
+                  ? t('anim.hunt.foundFmt', { label: t('anim.hunt.peak1'), w: huntRound.peaks[0].toFixed(2) })
+                  : t('anim.hunt.searching', { label: t('anim.hunt.peak1') })}
+              </Badge>
+              <Badge tone={huntFound[1] ? 'ok' : 'info'}>
+                {huntFound[1]
+                  ? t('anim.hunt.foundFmt', { label: t('anim.hunt.peak2'), w: huntRound.peaks[1].toFixed(2) })
+                  : t('anim.hunt.searching', { label: t('anim.hunt.peak2') })}
+              </Badge>
+              {huntComplete && (
+                <Badge tone="ok">{t('anim.hunt.complete', { expr: resonanceExpr(huntRound) })}</Badge>
+              )}
+            </div>
+            <div className="btn-row">
+              <Btn onClick={() => startHunt(huntRoundIdx + 1)}>{t('anim.hunt.nextRound')}</Btn>
+            </div>
+          </>
+        )}
       </Panel>
+      {!hunt && (
+        <Panel title={t('common.preset')}>
+          <Select
+            value={presetId}
+            onChange={setPresetId}
+            options={ANIM_PRESETS.map((p) => ({ value: p.id, label: pickLabel(lang, p) }))}
+          />
+          <Note>{lang === 'en' ? preset.hintEn : preset.hint}</Note>
+        </Panel>
+      )}
       <Panel title={t('common.exprCt')}>
-        <TextInput value={expr} onChange={setExpr} />
-        {!compiled.ok && <div className="expr-error">✗ {compiled.error}</div>}
+        {hunt && !huntComplete ? (
+          <Note>{t('anim.hunt.hiddenExpr')}</Note>
+        ) : (
+          <>
+            <TextInput value={expr} onChange={(v) => { if (hunt) setHunt(false); setExpr(v) }} />
+            {!compiled.ok && <div className="expr-error">✗ {compiled.error}</div>}
+          </>
+        )}
       </Panel>
-      {symbols.length > 0 && (
+      {!hunt && symbols.length > 0 && (
         <Panel title={t('common.params')}>
           {symbols.map((k) => (
             <Slider
@@ -488,9 +661,11 @@ export default function FourierAnimation() {
       <Panel title={t('anim.freqPanel')}>
         <Slider label="ω₀" min={0} max={wmax} step={0.01} value={w0} onChange={setW0} unit="rad/s" />
         <div className="btn-row">
-          <Btn tone="accent" onClick={jumpToPeak} title={t('anim.jumpPeakTitle')}>
-            {t('anim.jumpPeak')}
-          </Btn>
+          {(!hunt || huntComplete) && (
+            <Btn tone="accent" onClick={jumpToPeak} title={t('anim.jumpPeakTitle')}>
+              {t('anim.jumpPeak')}
+            </Btn>
+          )}
           <Btn onClick={() => setW0(0)}>ω₀ = 0</Btn>
         </div>
         <Toggle checked={compare} onChange={setCompare} label={t('anim.showCompare')} />
@@ -518,6 +693,7 @@ export default function FourierAnimation() {
           }}
           fmt={(v) => `${((v / N_ANIM) * 100).toFixed(0)}%`}
         />
+        <Note>{t('anim.spaceHint')}</Note>
       </Panel>
       <Panel title={t('anim.legend')}>
         <div className="legend-list">
