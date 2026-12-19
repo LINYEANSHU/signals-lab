@@ -4,6 +4,26 @@ import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
 import { cumulativeIntegral, linspace, ndft, sampleCT } from '../src/lib/numeric.ts'
 
+test('every animation prefix integrates only through the last displayed sample', () => {
+  const re = new Float64Array(2400).fill(1)
+  const im = new Float64Array(re.length)
+  const dt = 8 / (re.length - 1)
+  const dc = cumulativeIntegral(re, im, -4, dt, 0)
+  assert.equal(dc.Sre[0], 0)
+  assert.equal(dc.Sre[1], 0)
+  assert.ok(Math.abs(dc.Sre[1200] - 1199 * dt) < 1e-11)
+  assert.ok(Math.abs(dc.Sre[2400] - 8) < 1e-11)
+
+  const x = sampleCT(t => ({ re: t, im: t * t }), -2, 3, 32)
+  const { Sre, Sim } = cumulativeIntegral(x.re, x.im, x.t0, x.dt, 3.5)
+  assert.equal(Sre[1], 0)
+  assert.equal(Sim[1], 0)
+  for (let k = 2; k <= x.re.length; k++) {
+    const ref = ndft(x.re.subarray(0, k), x.im.subarray(0, k), x.t0, x.dt, Float64Array.of(3.5))
+    assert.ok(Math.hypot(Sre[k] - ref.re[0], Sim[k] - ref.im[0]) < 1e-11)
+  }
+})
+
 // Direct trapezoidal integration is independent of both transform implementations.
 function checkIntegral(re, im, t0, dt, omegas) {
   const result = ndft(re, im, t0, dt, omegas)

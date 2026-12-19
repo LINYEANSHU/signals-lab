@@ -288,7 +288,7 @@ export function ndft(
 }
 
 /**
- * 累积积分 S[k] = ∫_{t0}^{t0+k·dt} x(t) e^{-jω0 t} dt（梯形一致，S[N] 与 ndft 结果一致）。
+ * S[k] 覆盖前 k 个样本，到 t0+(k−1)·dt 为止。零个或一个样本时还没有积分区间。
  * 用于傅里叶动画：预计算一次，动画只回放前缀。
  */
 export function cumulativeIntegral(
@@ -305,16 +305,19 @@ export function cumulativeIntegral(
   let ei = Math.sin(-w0 * t0)
   const qr = Math.cos(-w0 * dt)
   const qi = Math.sin(-w0 * dt)
-  // 梯形权重提出循环：端点系数 dt·0.5、中段 dt·1（乘 1/0.5 精确无舍入），
-  // 与原 `dt * wg * (...)` 的浮点结合顺序一致，结果逐位相同。
-  const endCoef = dt * 0.5
-  const midCoef = dt
+  // 每次只补上相邻两点之间的梯形，使动画中途暂停时的右端点也保持半权。
+  const halfStep = dt * 0.5
+  let prevRe = 0
+  let prevIm = 0
   for (let n = 0; n < N; n++) {
-    const coef = n === 0 || n === N - 1 ? endCoef : midCoef
-    const xr = re[n]
-    const xi = im[n]
-    Sre[n + 1] = Sre[n] + coef * (xr * er - xi * ei)
-    Sim[n + 1] = Sim[n] + coef * (xr * ei + xi * er)
+    const curRe = re[n] * er - im[n] * ei
+    const curIm = re[n] * ei + im[n] * er
+    if (n > 0) {
+      Sre[n + 1] = Sre[n] + halfStep * (prevRe + curRe)
+      Sim[n + 1] = Sim[n] + halfStep * (prevIm + curIm)
+    }
+    prevRe = curRe
+    prevIm = curIm
     const nr = er * qr - ei * qi
     ei = er * qi + ei * qr
     er = nr
