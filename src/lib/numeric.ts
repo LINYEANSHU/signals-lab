@@ -89,11 +89,113 @@ export function sampleDT(fn: (n: number) => { re: number; im: number }, na: numb
   return { t, re, im, t0: na, dt: 1, nonFinite: bad }
 }
 
-/**
- * X(ω) = ∫ x(t) e^{-jωt} dt 的梯形法数值积分（NDFT）。
- * 内层用旋转因子递推 e^{-jω(t0+n·dt)} = e^{-jω(t0+(n-1)dt)}·e^{-jωdt}，
- * 避免每点调用 sin/cos，比朴素实现快约一个数量级。
- */
+// 原地基 2 FFT。正逆变换共用旋转因子，逆变换的 1/L 并入输出系数。
+function makeFft(size: number) {
+  const reverse = new Uint32Array(size)
+  const cos = new Float64Array(size / 2)
+  const sin = new Float64Array(size / 2)
+  for (let i = 1; i < size; i++) reverse[i] = (reverse[i >> 1] >> 1) | ((i & 1) * (size >> 1))
+  for (let i = 0; i < size / 2; i++) {
+    const phase = (2 * Math.PI * i) / size
+    cos[i] = Math.cos(phase)
+    sin[i] = Math.sin(phase)
+  }
+  return (re: Float64Array, im: Float64Array, inverse = false) => {
+    for (let i = 0; i < size; i++) {
+      const j = reverse[i]
+      if (i >= j) continue
+      const r = re[i]
+      const s = im[i]
+      re[i] = re[j]
+      im[i] = im[j]
+      re[j] = r
+      im[j] = s
+    }
+    const sign = inverse ? 1 : -1
+    for (let half = 1; half < size; half *= 2) {
+      const stride = size / (half * 2)
+      for (let start = 0; start < size; start += half * 2) {
+        for (let i = start, k = 0; i < start + half; i++, k += stride) {
+          const j = i + half
+          const c = cos[k]
+          const s = sign * sin[k]
+          const r = re[j] * c - im[j] * s
+          const v = re[j] * s + im[j] * c
+          re[j] = re[i] - r
+          im[j] = im[i] - v
+          re[i] += r
+          im[i] += v
+        }
+      }
+    }
+  }
+}
+
+// 调整频宽时只需要更新 Chirp Z 系数，FFT 旋转因子和位反转表仍可复用。
+let lastFft: { size: number; fft: ReturnType<typeof makeFft> } | undefined
+
+// Bluestein / Chirp Z：2mn = n² + m² − (m−n)²，把等距频率上的求和化为一次线性卷积。
+// 无需把 ω 舍入到 FFT 频点，采样窗起点、复信号以及梯形积分权重均保留。
+function makeChirpTransform(N: number, M: number, t0: number, dt: number, first: number, last: number) {
+  const size = 2 ** Math.ceil(Math.log2(N + M - 1))
+  if (lastFft?.size !== size) lastFft = { size, fft: makeFft(size) }
+  const { fft } = lastFft
+  const step = (last - first) / (M - 1)
+  const chirp = 0.5 * step * dt
+  const kernelRe = new Float64Array(size)
+  const kernelIm = new Float64Array(size)
+  const inputRe = new Float64Array(N)
+  const inputIm = new Float64Array(N)
+  const outputRe = new Float64Array(M)
+  const outputIm = new Float64Array(M)
+  for (let k = 1 - N; k < M; k++) {
+    const idx = k < 0 ? k + size : k
+    kernelRe[idx] = Math.cos(chirp * k * k)
+    kernelIm[idx] = Math.sin(chirp * k * k)
+  }
+  fft(kernelRe, kernelIm)
+  for (let n = 0; n < N; n++) {
+    const phase = -n * (first * dt + chirp * n)
+    const weight = n === 0 || n === N - 1 ? 0.5 : 1
+    inputRe[n] = weight * Math.cos(phase)
+    inputIm[n] = weight * Math.sin(phase)
+  }
+  for (let m = 0; m < M; m++) {
+    const w = m === M - 1 ? last : first + step * m
+    const phase = -w * t0 - chirp * m * m
+    outputRe[m] = (dt / size) * Math.cos(phase)
+    outputIm[m] = (dt / size) * Math.sin(phase)
+  }
+  const a = new Float64Array(size)
+  const b = new Float64Array(size)
+  return (re: Float64Array, im: Float64Array) => {
+    for (let n = 0; n < N; n++) {
+      a[n] = re[n] * inputRe[n] - im[n] * inputIm[n]
+      b[n] = re[n] * inputIm[n] + im[n] * inputRe[n]
+    }
+    a.fill(0, N)
+    b.fill(0, N)
+    fft(a, b)
+    for (let i = 0; i < size; i++) {
+      const r = a[i] * kernelRe[i] - b[i] * kernelIm[i]
+      b[i] = a[i] * kernelIm[i] + b[i] * kernelRe[i]
+      a[i] = r
+    }
+    fft(a, b, true)
+    const outRe = new Float64Array(M)
+    const outIm = new Float64Array(M)
+    for (let m = 0; m < M; m++) {
+      outRe[m] = a[m] * outputRe[m] - b[m] * outputIm[m]
+      outIm[m] = a[m] * outputIm[m] + b[m] * outputRe[m]
+    }
+    return { re: outRe, im: outIm }
+  }
+}
+
+// 仅保留最近两组网格（例如采样实验的宽频扫描和显示频谱），每次重读输入样本。
+const chirpTransforms = new Map<string, ReturnType<typeof makeChirpTransform>>()
+
+/** X(ω) = ∫ x(t) e^{-jωt} dt 的梯形法数值积分（NDFT）。小规模和任意频点用旋转因子递推。 */
 export function ndft(
   re: Float64Array,
   im: Float64Array,
@@ -103,6 +205,25 @@ export function ndft(
 ): { re: Float64Array; im: Float64Array } {
   const N = re.length
   const M = omegas.length
+  if (N >= 64 && M >= 32 && N * M >= 65536 && N + M - 1 <= 32768) {
+    const first = omegas[0]
+    const last = omegas[M - 1]
+    const step = (last - first) / (M - 1)
+    // 严格匹配 linspace；自定义的非均匀网格即使只偏离一个点也走直接计算。
+    // 二次相位过大会放大舍入误差，此时也沿用直接积分。
+    let uniform = Math.abs(step * dt) * Math.max(N, M) ** 2 < 2e5 && Math.abs(first * dt * N) < 2e5
+    for (let m = 1; uniform && m < M - 1; m++) uniform = omegas[m] === first + step * m
+    if (uniform) {
+      const key = [N, M, t0, dt, first, last].join(',')
+      let transform = chirpTransforms.get(key)
+      if (!transform) {
+        transform = makeChirpTransform(N, M, t0, dt, first, last)
+        if (chirpTransforms.size >= 2) chirpTransforms.delete(chirpTransforms.keys().next().value!)
+        chirpTransforms.set(key, transform)
+      }
+      return transform(re, im)
+    }
+  }
   const outRe = new Float64Array(M)
   const outIm = new Float64Array(M)
   for (let m = 0; m < M; m++) {

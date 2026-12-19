@@ -70,9 +70,11 @@ export default function LaplaceLab() {
   const poles = useMemo(() => preset.poles?.(params) ?? [], [preset, params])
   const zeros = useMemo(() => preset.zeros?.(params) ?? [], [preset, params])
 
-  const dState = useDeferredValue({ sampled, sigma0, range, xsFn, poles, zeros })
+  // 移动切面只选择已有的 σ 行，不重新计算整个曲面。
+  const gridInput = useMemo(() => ({ sampled, range, xsFn }), [sampled, range, xsFn])
+  const dState = useDeferredValue(gridInput)
   const grid = useMemo(() => {
-    const { sampled, range, xsFn, poles, zeros } = dState
+    const { sampled, range, xsFn } = dState
     const { sigR, wR } = range
     const sigmas = linspace(-sigR, sigR, NS)
     const omegas = linspace(-wR, wR, NW)
@@ -105,16 +107,18 @@ export default function LaplaceLab() {
     }
     // σ=0 行索引（NS 为奇数，正中）
     const j0 = (NS - 1) / 2
-    // σ₀ 截面行
-    const jS = Math.max(0, Math.min(NS - 1, Math.round(((dState.sigma0 + sigR) / (2 * sigR)) * (NS - 1))))
-    return { sigmas, omegas, Z, j0, jS, sigR, wR }
+    // 计算按 σ 分行，Plotly 曲面要求 z[y=ω][x=σ]。
+    const surfaceZ = Array.from(omegas, (_, i) => Z.map(row => row[i]))
+    return { sigmas, omegas, Z, surfaceZ, j0, sigR, wR }
   }, [dState])
+  const jS = useDeferredValue(Math.max(0, Math.min(NS - 1, Math.round(((sigma0 + grid.sigR) / (2 * grid.sigR)) * (NS - 1)))))
 
   // 数值傅里叶变换（独立验证曲线）
   const ftNumeric = useMemo(() => {
+    const { sampled } = dState
     if (!sampled) return null
     return ndft(sampled.re, sampled.im, sampled.t0, sampled.dt, grid.omegas)
-  }, [sampled, grid.omegas])
+  }, [dState, grid.omegas])
 
   // 三个 2D 图的 layout（依赖 t，语言切换时重建）
   const FT_LAYOUT = useMemo(
@@ -150,7 +154,7 @@ export default function LaplaceLab() {
         type: 'surface',
         x: Array.from(grid.sigmas),
         y: Array.from(grid.omegas),
-        z: grid.Z,
+        z: grid.surfaceZ,
         colorscale: 'Viridis',
         showscale: false,
         opacity: 0.96,
@@ -171,23 +175,23 @@ export default function LaplaceLab() {
       hovertemplate: 'σ=0, ω=%{y:.2f}<br>log₁₀(1+|X|)=%{z:.2f}<extra></extra>',
     })
     // σ₀ 可移动切面
-    const rowS = grid.Z[grid.jS]
+    const rowS = grid.Z[jS]
     data.push({
       type: 'scatter3d',
       mode: 'lines',
-      x: grid.omegas.map(() => grid.sigmas[grid.jS]),
+      x: grid.omegas.map(() => grid.sigmas[jS]),
       y: Array.from(grid.omegas),
       z: rowS,
       line: { color: C.compare, width: 7 },
-      name: `σ=${grid.sigmas[grid.jS].toFixed(2)}`,
+      name: `σ=${grid.sigmas[jS].toFixed(2)}`,
       hovertemplate: 'σ=%{x:.2f}, ω=%{y:.2f}<extra></extra>',
     })
     if (showPlane) {
       data.push({
         type: 'surface',
-        x: [grid.sigmas[grid.jS] - 0.001, grid.sigmas[grid.jS] + 0.001],
+        x: [grid.sigmas[jS] - 0.001, grid.sigmas[jS] + 0.001],
         y: Array.from(grid.omegas),
-        z: [rowS.slice(), rowS.slice()],
+        z: rowS.map(value => [value, value]),
         opacity: 0.16,
         showscale: false,
         colorscale: [
@@ -233,7 +237,7 @@ export default function LaplaceLab() {
       })
     }
     return data
-  }, [grid, showPlane, showPZ, poles, zeros, xsFn, t])
+  }, [grid, jS, showPlane, showPZ, poles, zeros, xsFn, t])
 
   const surfaceLayout = useMemo(
     () => ({
@@ -286,7 +290,7 @@ export default function LaplaceLab() {
 
   // ---- 2D 图 B：移动切面 ----
   const cutTraces = useMemo(() => {
-    const rowS = grid.Z[grid.jS]
+    const rowS = grid.Z[jS]
     const traces: unknown[] = [
       {
         type: 'scatter',
@@ -302,7 +306,7 @@ export default function LaplaceLab() {
         x: Array.from(grid.omegas),
         y: rowS,
         line: { color: C.compare, width: 2 },
-        name: `σ=${grid.sigmas[grid.jS].toFixed(2)}`,
+        name: `σ=${grid.sigmas[jS].toFixed(2)}`,
       },
     ]
     // 极点位置参考线
@@ -320,7 +324,7 @@ export default function LaplaceLab() {
       }
     }
     return traces
-  }, [grid, poles, t])
+  }, [grid, jS, poles, t])
 
   const timeTraces = useMemo(() => {
     if (!sampled) return []

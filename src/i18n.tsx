@@ -165,7 +165,8 @@ export const zh = {
     ltC: '复平面：累积积分 S(T) = ∫x·e^{-jω₀t}dt 的轨迹',
     ltD: '频谱上的当前频率（点击可直达 ω₀）',
     ltDHunt: '探索频谱（点击或扫频 ω₀ 探测隐藏共振峰）',
-    spaceHint: '空格键可快速播放 / 暂停',
+    finish: '看终值',
+    spaceHint: '拖动进度条可暂停查看积分。按空格键播放或暂停。',
     hunt: {
       title: '共振寻峰挑战',
       toggle: '开启共振寻峰（神秘双音）',
@@ -402,7 +403,8 @@ export const zh = {
     hLabelCt: '核 h(t)',
     xLabelDt: '输入 x[n]',
     hLabelDt: '核 h[n]',
-    spaceHint: '空格键可快速播放 / 暂停',
+    jumpPeak: '找最大 |y|',
+    spaceHint: '拖动进度条可暂停查看重叠区域。按空格键播放或暂停。',
   },
   sys: {
     plate: '图版 06 · 系统与零极点',
@@ -660,7 +662,8 @@ export const en: Dict = {
     ltC: 'Complex plane: trajectory of the accumulated integral S(T) = ∫x·e^{-jω₀t}dt',
     ltD: 'Current frequency on the spectrum (click to jump ω₀)',
     ltDHunt: 'Spectrum exploration (click or sweep ω₀ to probe hidden peaks)',
-    spaceHint: 'Press Space to play / pause',
+    finish: 'Show final',
+    spaceHint: 'Scrub to pause and inspect the integral. Press Space to play or pause.',
     hunt: {
       title: 'Resonance Hunt',
       toggle: 'Resonance Hunt (mystery 2-tone)',
@@ -897,7 +900,8 @@ export const en: Dict = {
     hLabelCt: 'Kernel h(t)',
     xLabelDt: 'Input x[n]',
     hLabelDt: 'Kernel h[n]',
-    spaceHint: 'Press Space to play / pause',
+    jumpPeak: 'Max |y|',
+    spaceHint: 'Scrub to pause and inspect the overlap. Press Space to play or pause.',
   },
   sys: {
     plate: 'Plate 06 · Systems & Pole-Zero',

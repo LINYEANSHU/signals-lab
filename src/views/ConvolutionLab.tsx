@@ -80,7 +80,6 @@ export default function ConvolutionLab() {
     if (!S.x || !S.h) return null
     if (domain === 'ct') {
       const y = convolve(S.x.re, S.h.re)
-      const yi = convolve(S.x.im, S.h.im)
       const dt = S.x.dt
       const t0y = S.x.t0 + S.h.t0
       const n = y.length
@@ -148,7 +147,7 @@ export default function ConvolutionLab() {
 
   const draw = useCallback(
     (i: number) => {
-      const K = Math.max(0, Math.min(Ny - 1, i))
+      const K = Math.max(0, Math.min(Ny - 1, Math.floor(i)))
       if (!S.x || !S.h || !conv) return
       try {
         const tK = conv.t[K]
@@ -161,42 +160,38 @@ export default function ConvolutionLab() {
             }
           }
         }
-      // 翻转滑动核 + 重叠乘积
-      const tx = S.x.t
-      const n = tx.length
-      const hx: (number)[] = []
-      const hy: (number)[] = []
-      const py: (number)[] = []
-      for (let ii = 0; ii < n; ii++) {
-        const hi = K - ii // h[tK − τ] 的采样索引
-        if (hi >= 0 && hi < S.h.re.length) {
-          hx.push(tx[ii])
-          hy.push(S.h.re[hi])
-          py.push(S.x.re[ii] * S.h.re[hi])
+        // 只访问 x 和翻转核的重叠区间，每张图每帧仅更新一次。
+        const start = Math.max(0, K - S.h.re.length + 1)
+        const end = Math.min(S.x.re.length, K + 1)
+        const hx = S.x.t.subarray(start, end)
+        const hy = new Float64Array(hx.length)
+        const py = new Float64Array(hx.length)
+        for (let ii = start; ii < end; ii++) {
+          const h = S.h.re[K - ii]
+          hy[ii - start] = h
+          py[ii - start] = S.x.re[ii] * h
         }
-      }
-      rst(gdFlip.current, { x: [hx], y: [hy] }, [1])
-      rst(gdFlip.current, { x: [hx], y: [py] }, [2])
-      rst(gdFlip.current, { x: [[tK, tK]], y: [[-0.05, 1.05]] }, [3])
-      // y 前缀
-      rst(gdY.current, { x: [conv.t.subarray(0, K + 1)], y: [conv.y.subarray(0, K + 1)] }, [1])
-      rst(gdY.current, { x: [[tK]], y: [[conv.y[K]]] }, [2])
-      if (readY.current) readY.current.textContent = conv.y[K].toFixed(4)
-      if (readT.current) readT.current.textContent = tK.toFixed(2)
-      setScrub(K)
+        rst(gdFlip.current, { x: [hx, hx, [tK, tK]], y: [hy, py, [-0.05, 1.05]] }, [1, 2, 3])
+        rst(gdY.current, {
+          x: [conv.t.subarray(0, K + 1), [tK]],
+          y: [conv.y.subarray(0, K + 1), [conv.y[K]]],
+        }, [1, 2])
+        if (readY.current) readY.current.textContent = conv.y[K].toFixed(4)
+        if (readT.current) readT.current.textContent = tK.toFixed(2)
+        setScrub(K)
       } catch {
         /* 单帧绘制失败：静默跳过，等待下一帧 */
       }
     },
-    [S, conv, domain, Ny],
+    [S, conv, Ny],
   )
 
   useEffect(() => {
     draw(kRef.current)
-  }, [draw])
+  }, [draw, t])
 
   useEffect(() => {
-    if (!playing) return
+    if (!playing || !Ny) return
     let raf = 0
     let last = performance.now()
     let lastDraw = 0
@@ -213,6 +208,19 @@ export default function ConvolutionLab() {
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   }, [playing, speed, draw, Ny])
+
+  function seek(frame: number) {
+    setPlaying(false)
+    kRef.current = frame
+    draw(frame)
+  }
+
+  function jumpToPeak() {
+    if (!conv) return
+    let peak = 0
+    for (let i = 1; i < Ny; i++) if (Math.abs(conv.y[i]) > Math.abs(conv.y[peak])) peak = i
+    seek(peak)
+  }
 
   // ---- 静态轨迹 ----
   const dataX = useMemo(() => {
@@ -447,14 +455,8 @@ export default function ConvolutionLab() {
           <Btn tone="accent" onClick={() => setPlaying((p) => !p)}>
             {playing ? t('common.pause') : t('common.play')}
           </Btn>
-          <Btn
-            onClick={() => {
-              kRef.current = 0
-              draw(0)
-            }}
-          >
-            {t('common.reset')}
-          </Btn>
+          <Btn onClick={() => seek(0)}>{t('common.reset')}</Btn>
+          <Btn onClick={jumpToPeak}>{t('conv.jumpPeak')}</Btn>
         </div>
         <Slider label={t('common.speed')} min={0.25} max={4} step={0.25} value={speed} onChange={setSpeed} fmt={(v) => `${v}×`} />
         <Slider
@@ -463,10 +465,7 @@ export default function ConvolutionLab() {
           max={Math.max(1, Ny - 1)}
           step={1}
           value={scrub}
-          onChange={(v) => {
-            kRef.current = v
-            draw(Math.floor(v))
-          }}
+          onChange={seek}
           fmt={(v) => `${((v / Math.max(1, Ny - 1)) * 100).toFixed(0)}%`}
         />
         <Note>{t('conv.spaceHint')}</Note>

@@ -260,14 +260,14 @@ export default function FourierAnimation() {
   // ---- 动画绘制（只 restyle 动态轨迹，30fps 节流；任何单帧异常不得中断渲染循环）----
   const draw = useCallback(
     (i: number) => {
-      const k = Math.max(1, Math.min(N_ANIM - 1, i))
+      const k = Math.max(0, Math.min(N_ANIM, Math.floor(i)))
       if (!sampled || !cum0) return
       try {
         const t = sampled.t
-        const tk = t[k]
+        const tk = t[Math.max(0, k - 1)]
         const Sre = cum0.Sre[k]
         const Sim = cum0.Sim[k]
-        const r0 = { x: [t.subarray(0, k)], y: [sampled.re.subarray(0, k)] }
+        const prefix = t.subarray(0, k)
         const rst = (gd: unknown, spec: Record<string, unknown>, idx: number[]) => {
           if (gd) {
             try {
@@ -277,29 +277,25 @@ export default function FourierAnimation() {
             }
           }
         }
-      // A: 填充前缀 + 游标
-      rst(gdA.current, { ...r0, fill: 'tozeroy', fillcolor: C.signalFill }, [1])
-      rst(gdA.current, { x: [[tk, tk]], y: [yRange] }, [2])
-      // B: 两组乘积前缀
-      if (gdB.current && productsRef.current) {
-        rst(gdB.current, { x: [t.subarray(0, k)], y: [productsRef.current.pRe.subarray(0, k)] }, [2])
-        rst(gdB.current, { x: [t.subarray(0, k)], y: [productsRef.current.pIm.subarray(0, k)] }, [3])
-      }
-      // C: 螺线前缀 + 箭头 + 端点
-      rst(gdC.current, { x: [cum0.Sre.subarray(0, k)], y: [cum0.Sim.subarray(0, k)] }, [0])
-      rst(gdC.current, { x: [[0, Sre]], y: [[0, Sim]] }, [1])
-      rst(gdC.current, { x: [[Sre]], y: [[Sim]] }, [2])
-      if (cum1 && gdC.current) {
-        rst(gdC.current, { x: [cum1.Sre.subarray(0, k)], y: [cum1.Sim.subarray(0, k)] }, [3])
-        rst(gdC.current, { x: [[cum1.Sre[k]]], y: [[cum1.Sim[k]]] }, [4])
-      }
-      // D: 频谱取值动点
-      rst(gdD.current, { x: [[w0]], y: [[Math.hypot(Sre, Sim)]] }, [1])
-      if (cum1 && gdD.current) rst(gdD.current, { x: [[w1]], y: [[Math.hypot(cum1.Sre[k], cum1.Sim[k])]] }, [2])
-      // 读数
-      if (readRe.current) readRe.current.textContent = Sre.toFixed(4)
-      if (readIm.current) readIm.current.textContent = Sim.toFixed(4)
-      if (readAbs.current) readAbs.current.textContent = Math.hypot(Sre, Sim).toFixed(4)
+        // 同一张图的轨迹批量更新，避免每个游标都触发一次 Plotly 重绘。
+        rst(gdA.current, { x: [prefix, [tk, tk]], y: [sampled.re.subarray(0, k), yRange] }, [1, 2])
+        if (productsRef.current) {
+          const { pRe, pIm } = productsRef.current
+          rst(gdB.current, { x: [prefix, prefix], y: [pRe.subarray(0, k), pIm.subarray(0, k)] }, [2, 3])
+        }
+        // k 个样本对应 k+1 个积分点（含原点）；关闭对比时清空旧轨迹。
+        rst(gdC.current, {
+          x: [cum0.Sre.subarray(0, k + 1), [0, Sre], [Sre], cum1?.Sre.subarray(0, k + 1) ?? [], cum1 ? [cum1.Sre[k]] : []],
+          y: [cum0.Sim.subarray(0, k + 1), [0, Sim], [Sim], cum1?.Sim.subarray(0, k + 1) ?? [], cum1 ? [cum1.Sim[k]] : []],
+        }, [0, 1, 2, 3, 4])
+        const magnitude = Math.hypot(Sre, Sim)
+        rst(gdD.current, {
+          x: [[w0], cum1 ? [w1] : []],
+          y: [[magnitude], cum1 ? [Math.hypot(cum1.Sre[k], cum1.Sim[k])] : []],
+        }, [1, 2])
+        if (readRe.current) readRe.current.textContent = Sre.toFixed(4)
+        if (readIm.current) readIm.current.textContent = Sim.toFixed(4)
+        if (readAbs.current) readAbs.current.textContent = magnitude.toFixed(4)
         setScrub(k)
       } catch {
         /* 单帧绘制失败：静默跳过，等待下一帧 */
@@ -328,10 +324,10 @@ export default function FourierAnimation() {
     productsRef.current = products
   }, [products])
 
-  // ω 或信号变化 → 立即重绘当前帧
+  // 信号、语言或挑战标记变化会重建静态图，暂停时也要恢复当前帧。
   useEffect(() => {
     draw(kRef.current)
-  }, [draw, products])
+  }, [draw, products, t, huntFound, huntProbed])
 
   // 播放循环（按真实时间推进，标签页被节流时也能正确前进）
   useEffect(() => {
@@ -352,6 +348,12 @@ export default function FourierAnimation() {
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   }, [playing, speed, draw])
+
+  function seek(frame: number) {
+    setPlaying(false)
+    kRef.current = frame
+    draw(frame)
+  }
 
   function jumpToPeak() {
     if (!spectrum || (hunt && !huntComplete)) return
@@ -411,7 +413,7 @@ export default function FourierAnimation() {
       setW1(num(d, 'w1', w1, 0, 60))
       setSpeed(num(d, 'speed', speed, 0.25, 4))
       setPlaying(bool(d, 'playing', playing))
-      kRef.current = Math.round(num(d, 'frame', kRef.current, 0, N_ANIM - 1))
+      kRef.current = Math.round(num(d, 'frame', kRef.current, 0, N_ANIM))
       setScrub(kRef.current)
     })
   }
@@ -429,7 +431,7 @@ export default function FourierAnimation() {
         name: 'x(t)',
         hoverinfo: 'skip',
       },
-      { type: 'scatter', mode: 'lines', x: [], y: [], line: { color: C.signal, width: 1.6 }, name: t('anim.trIntegrated'), hoverinfo: 'skip' },
+      { type: 'scatter', mode: 'lines', x: [], y: [], line: { color: C.signal, width: 1.6 }, fill: 'tozeroy', fillcolor: C.signalFill, name: t('anim.trIntegrated'), hoverinfo: 'skip' },
       { type: 'scatter', mode: 'lines', x: [], y: [], line: { color: '#5c5644', width: 1 }, name: t('anim.trCurrentT'), hoverinfo: 'skip' },
     ]
   }, [sampled, t])
@@ -678,19 +680,17 @@ export default function FourierAnimation() {
           <Btn tone="accent" onClick={() => setPlaying((p) => !p)}>
             {playing ? t('common.pause') : t('common.play')}
           </Btn>
-          <Btn onClick={() => { kRef.current = 0; draw(0) }}>{t('common.reset')}</Btn>
+          <Btn onClick={() => seek(0)}>{t('common.reset')}</Btn>
+          <Btn onClick={() => seek(N_ANIM)}>{t('anim.finish')}</Btn>
         </div>
         <Slider label={t('common.speed')} min={0.25} max={4} step={0.25} value={speed} onChange={setSpeed} fmt={(v) => `${v}×`} />
         <Slider
           label={t('anim.progress')}
           min={0}
-          max={N_ANIM - 1}
+          max={N_ANIM}
           step={1}
           value={scrub}
-          onChange={(v) => {
-            kRef.current = v
-            draw(Math.floor(v))
-          }}
+          onChange={seek}
           fmt={(v) => `${((v / N_ANIM) * 100).toFixed(0)}%`}
         />
         <Note>{t('anim.spaceHint')}</Note>

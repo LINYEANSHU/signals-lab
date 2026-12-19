@@ -94,7 +94,8 @@ export default function SystemLab() {
         !(Math.abs(sysCT.a[0]) < 1e-12 && Math.abs(sysCT.b[0]) > 1e-12)
       : true
 
-  const dSys = useDeferredValue({ sysCT, sysDT, domain, rocMode, stripIdx, inputKind, fIn, wIn, inExpr, simT, simN, dB })
+  const simInput = useMemo(() => ({ inputKind, fIn, wIn, inExpr, simT, simN }), [inputKind, fIn, wIn, inExpr, simT, simN])
+  const dSys = useDeferredValue(simInput)
 
   // ---- 零极点 ----
   const pz = useMemo(() => {
@@ -374,11 +375,11 @@ export default function SystemLab() {
       const w = omegas[i]
       const H = domain === 'ct' ? ctFreqResp({ b: sysCT.b, a: sysCT.a }, w) : dtFreqResp({ b: sysDT.b, a: sysDT.a }, w)
       const m = Math.hypot(H.re, H.im)
-      mag[i] = dSys.dB ? 20 * Math.log10(Math.max(m, 1e-9)) : m
+      mag[i] = dB ? 20 * Math.log10(Math.max(m, 1e-9)) : m
       ph[i] = Math.atan2(H.im, H.re)
     }
     return { omegas, mag, ph: unwrapPhase ? unwrap(ph) : ph, W }
-  }, [domain, sysCT, sysDT, dSys.dB, unwrapPhase])
+  }, [domain, sysCT, sysDT, dB, unwrapPhase])
 
   const freqTraces = useMemo(() => {
     const traces: unknown[] = [

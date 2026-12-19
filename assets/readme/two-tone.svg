@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="title desc">
+  <title id="title">Signals &amp; Systems Lab · Two-tone sampling</title>
+  <desc id="desc">The 3 Hz and 7 Hz sine waves combine into one waveform. Sampled ten times per second, its values also fit a single 3 Hz sine of amplitude 0.4. The arrow shows the 7 Hz component folding across 5 Hz to 3 Hz.</desc>
+  <rect width="1200" height="420" rx="8" fill="#1c4a3e"/>
+  <g id="masthead" font-family="Arial, Helvetica, sans-serif" fill="#f6f1e3">
+    <g transform="translate(46 28) scale(1.9)">
+      <rect width="30" height="30" fill="#f6f1e3"/>
+      <path d="M1 15H29" stroke="#1c4a3e"/>
+      <path d="M1 15H4L7 5 10 25 13 8 16 22 19 11 22 19 25 14 29 15" fill="none" stroke="#c73e15" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <text x="126" y="77" font-size="60" font-weight="900" letter-spacing="-1.6">Signals &amp; Systems Lab</text>
+    <g font-family="Consolas, Menlo, monospace" font-size="38" font-weight="700">
+      <text x="942" y="71">f</text>
+      <text x="964" y="79" font-size="25">s</text>
+      <text x="994" y="71">= 10 Hz</text>
+    </g>
+  </g>
+
+  <rect x="20" y="111" width="1160" height="289" rx="3" fill="#f6f1e3"/>
+  <path d="M738 133V378" stroke="#1c4a3e" stroke-width="2" opacity=".28"/>
+  <g id="time" font-family="Consolas, Menlo, monospace" fill="#1c4a3e">
+    <path d="M61 151H102" stroke="#b45309" stroke-width="5" stroke-linecap="round"/>
+    <text x="117" y="160" font-size="28" font-weight="700">3 Hz + 7 Hz</text>
+    <circle cx="573" cy="151" r="7" fill="#c73e15"/>
+    <text x="592" y="160" font-size="27" font-weight="700">x[n]</text>
+    <path d="M90 180v166 M150 180v166 M210 180v166 M270 180v166 M330 180v166 M390 180v166 M450 180v166 M510 180v166 M570 180v166 M630 180v166 M690 180v166 M90 212H690 M90 314H690" fill="none" stroke="#1c4a3e" stroke-width="1.5" opacity=".15"/>
+    <path d="M90 180V346 M90 263H690" fill="none" stroke="#1c4a3e" stroke-width="2" opacity=".63"/>
+    <g font-size="23">
+      <text x="76" y="219" text-anchor="end">+1</text>
+      <text x="76" y="321" text-anchor="end">−1</text>
+      <text x="90" y="376" text-anchor="middle">0</text>
+      <text x="390" y="376" text-anchor="middle">0.5</text>
+      <text x="690" y="376" text-anchor="end">1 s</text>
+    </g>
+    <!-- Two-tone preset. Cubic Hermite segments of x(t) = sin(6πt) + 0.6 sin(14πt) on [0, 1]. -->
+    <path id="waveform" d="M90 263
+        C94 247.62 98 232.33 102 220.65 C106 208.97 110 201.02 114 198.03
+        C118 195.04 122 196.98 126 202.11 C130 207.25 134 215.43 138 223.37
+        C142 231.31 146 238.85 150 243.6 C154 248.35 158 250.26 162 249.54
+        C166 248.82 170 245.55 174 242.27 C178 238.98 182 235.84 186 235.66
+        C190 235.48 194 238.37 198 245.14 C202 251.91 206 262.55 210 274.99
+        C214 287.43 218 301.55 222 313.67 C226 325.8 230 335.76 234 340.78
+        C238 345.81 242 345.81 246 340.78 C250 335.76 254 325.8 258 313.67
+        C262 301.55 266 287.43 270 274.99 C274 262.55 278 251.91 282 245.14
+        C286 238.37 290 235.48 294 235.66 C298 235.84 302 238.98 306 242.27
+        C310 245.55 314 248.82 318 249.54 C322 250.26 326 248.35 330 243.6
+        C334 238.85 338 231.31 342 223.37 C346 215.43 350 207.25 354 202.11
+        C358 196.98 362 195.04 366 198.03 C370 201.02 374 208.97 378 220.65
+        C382 232.33 386 247.62 390 263 C394 278.38 398 293.67 402 305.35
+        C406 317.03 410 324.98 414 327.97 C418 330.96 422 329.02 426 323.89
+        C430 318.75 434 310.57 438 302.63 C442 294.69 446 287.15 450 282.4
+        C454 277.65 458 275.74 462 276.46 C466 277.18 470 280.45 474 283.73
+        C478 287.02 482 290.16 486 290.34 C490 290.52 494 287.63 498 280.86
+        C502 274.09 506 263.45 510 251.01 C514 238.57 518 224.45 522 212.33
+        C526 200.2 530 190.24 534 185.22 C538 180.19 542 180.19 546 185.22
+        C550 190.24 554 200.2 558 212.33 C562 224.45 566 238.57 570 251.01
+        C574 263.45 578 274.09 582 280.86 C586 287.63 590 290.52 594 290.34
+        C598 290.16 602 287.02 606 283.73 C610 280.45 614 277.18 618 276.46
+        C622 275.74 626 277.65 630 282.4 C634 287.15 638 294.69 642 302.63
+        C646 310.57 650 318.75 654 323.89 C658 329.02 662 330.96 666 327.97
+        C670 324.98 674 317.03 678 305.35 C682 293.67 686 278.38 690 263"
+      fill="none" stroke="#b45309" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <g id="samples" fill="#c73e15" stroke="#f6f1e3" stroke-width="2.5">
+      <path d="M90 263V263 M150 263V243.6 M210 263V274.99 M270 263V274.99 M330 263V243.6 M390 263V263 M450 263V282.4 M510 263V251.01 M570 263V251.01 M630 263V282.4 M690 263V263" stroke="#c73e15" stroke-width="3"/>
+        <circle cx="90" cy="263" r="6.5"/>
+        <circle cx="150" cy="243.6" r="6.5"/>
+        <circle cx="210" cy="274.99" r="6.5"/>
+        <circle cx="270" cy="274.99" r="6.5"/>
+        <circle cx="330" cy="243.6" r="6.5"/>
+        <circle cx="390" cy="263" r="6.5"/>
+        <circle cx="450" cy="282.4" r="6.5"/>
+        <circle cx="510" cy="251.01" r="6.5"/>
+        <circle cx="570" cy="251.01" r="6.5"/>
+        <circle cx="630" cy="282.4" r="6.5"/>
+        <circle cx="690" cy="263" r="6.5"/>
+    </g>
+  </g>
+
+  <g id="frequency" font-family="Consolas, Menlo, monospace" fill="#1c4a3e">
+    <text x="956" y="161" text-anchor="middle" font-size="33" font-weight="700" fill="#c73e15">7 Hz → 3 Hz</text>
+    <!-- Positive-frequency amplitudes of the input tones. The dashed line is fs/2. -->
+    <path d="M792 183V338H1122 M825 338v8 M858 338v8 M891 338v12 M924 338v8 M957 338v12 M990 338v8 M1023 338v12 M1056 338v8 M1089 338v8 M1122 338v8" fill="none" stroke="#1c4a3e" stroke-width="2.5" opacity=".75"/>
+    <path d="M957 184V338" stroke="#1c4a3e" stroke-width="2.5" stroke-dasharray="7 6" opacity=".54"/>
+    <g fill="#0e7490" stroke="#0e7490" stroke-width="6">
+      <path d="M891 338V218M1023 338V266"/>
+      <circle cx="891" cy="218" r="7"/>
+      <circle cx="1023" cy="266" r="7"/>
+    </g>
+    <path d="M1023 244C1014 193 949 170 906 201" stroke="#c73e15" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+    <path d="M899 207L907 186 921 201Z" fill="#c73e15"/>
+    <g text-anchor="middle" font-size="23">
+      <text x="792" y="376">0</text>
+      <text x="891" y="376" font-weight="700">3</text>
+      <text x="957" y="376">5</text>
+      <text x="1023" y="376" font-weight="700">7</text>
+      <text x="1122" y="376">10 Hz</text>
+    </g>
+  </g>
+</svg>

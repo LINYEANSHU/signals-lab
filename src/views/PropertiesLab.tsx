@@ -89,7 +89,7 @@ export default function PropertiesLab() {
     setParams({ ...DEFAULT_PARAMS, ...p.params })
   }
 
-  const merged: Params = { ...params, ...baseP }
+  const merged = useMemo(() => ({ ...params, ...baseP }), [params, baseP])
   const N = 4096
   const M = 801
 
@@ -107,9 +107,10 @@ export default function PropertiesLab() {
   const baseX = useMemo(() => (baseS ? ndft(baseS.re, baseS.im, baseS.t0, baseS.dt, omegas) : null), [baseS, omegas])
 
   // ---- 变换后的信号 ----
-  const dParams = useDeferredValue({ kind, t0, w0, a, merged, hParams, hId })
+  const transformInput = useMemo(() => ({ kind, t0, w0, a, merged, hParams }), [kind, t0, w0, a, merged, hParams])
+  const dParams = useDeferredValue(transformInput)
   const trans = useMemo((): { s2: Sampled | null; label: string } => {
-    const { kind, t0, w0, a, merged, hParams, hId } = dParams
+    const { kind, t0, w0, a, merged, hParams } = dParams
     if (!compiledX.ok || !baseS) return { s2: null, label: '' }
     if (kind === 'shift') {
       const smp = makeSamplerCached(compiledX, 'ct', merged)
@@ -131,8 +132,7 @@ export default function PropertiesLab() {
       return { s2: sampleCT(f, -half, half, N), label: `x(${a.toFixed(2)}t)` }
     }
     if (kind === 'conv') {
-      const ch = compileSignal(h.expr)
-      if (!ch.ok || !compiledH.ok) return { s2: null, label: '' }
+      if (!compiledH.ok) return { s2: null, label: '' }
       const sh = makeSampler(compiledH.compiled, 'ct', hParams)
       const sH = sampleCT(sh, h.win![0], h.win![1], N)
       // 时域卷积 y = dt·conv(x, h)
@@ -157,7 +157,7 @@ export default function PropertiesLab() {
       s2: { t: baseS.t, re: dre, im: dim, t0: baseS.t0, dt: baseS.dt, nonFinite: 0 },
       label: 'dx/dt',
     }
-  }, [dParams, compiledX, baseS, compiledH, hParams, h])
+  }, [dParams, compiledX, baseS, compiledH, h])
 
   const X2 = useMemo(
     () => (trans.s2 ? ndft(trans.s2.re, trans.s2.im, trans.s2.t0, trans.s2.dt, omegas) : null),
