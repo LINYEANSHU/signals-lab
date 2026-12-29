@@ -1,98 +1,140 @@
-[English](README.md) · **简体中文**　|　[打开实验室](https://linyeanshu.github.io/signals-lab/) · [本地运行](#本地运行) · [Windows x64](#windows-x64)
+<div align="center">
 
-<a href="https://linyeanshu.github.io/signals-lab/"><img src="assets/readme/two-tone.svg" width="100%" alt="信号与系统实验室。每秒采样 10 次时，7 Hz 分量折叠到 3 Hz，与原有的 3 Hz 分量重合。"></a>
+# Signals Lab · 交互式信号与系统实验室
 
-# 7 Hz 的声音去哪了？
+**七大可视化信号处理实验 — FFT Chirp-Z 傅里叶变换、拉普拉斯 3D 复平面、采样混叠试听、滑动卷积与零极点滤波器**
 
-**[直接试试双音采样挑战](https://linyeanshu.github.io/signals-lab/#sampling?s=eyJ2IjoxLCJ2aWV3Ijoic2FtcGxpbmciLCJkYXRhIjp7InByZXNldElkIjoidHdvLXRvbmUiLCJmcyI6MTAsImNoYWxsZW5nZSI6dHJ1ZX19)**。在信号与系统实验室里，用 10 Hz 的采样率记录 3 Hz 和 7 Hz 两个正弦波，听听重建信号，再把消失的高音找回来。
+[![在线试玩](https://img.shields.io/badge/在线试玩-打开实验室-0891b2?style=for-the-badge&logo=googlechrome&logoColor=white)](https://linyeanshu.github.io/signals-lab/)
+[![Windows v1.1.0](https://img.shields.io/badge/Windows_x64-v1.1.0_便携版-0078d4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/LINYEANSHU/signals-lab/releases/tag/windows-v1.1.0)
+[![CI](https://img.shields.io/github/actions/workflow/status/LINYEANSHU/signals-lab/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/LINYEANSHU/signals-lab/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b?style=for-the-badge)](LICENSE)
 
-1. 如果挑战没有自动打开，在「采样·混叠」里点「载入挑战」。先「试听原信号」，再「试听重建」。播放时两个频率都会放大 110 倍，落到人耳可听的范围。
-2. 看「混叠折叠」一栏。高频分量的答案选 **3 Hz**，它和原来的低频分量重合了。
-3. 把「采样率」调到 **16 Hz**，再听一次。两个音分开了。再试试 **14 Hz**，这次每个采样点都恰好落在 7 Hz 正弦波的过零点上，高音又消失了。
+[English](README.md) · **简体中文** · [版本发布](https://github.com/LINYEANSHU/signals-lab/releases) · [下载 Windows x64 v1.1.0](https://github.com/LINYEANSHU/signals-lab/releases/download/windows-v1.1.0/signals-lab-windows-x64.zip)
 
-<details>
-<summary>为什么采样后的波幅也变小了？</summary>
+<br />
 
-预设信号是 `sin(2*pi*3*t) + 0.6*sin(2*pi*7*t)`。在每个采样时刻 $t=n/10$，7 Hz 和 3 Hz 两个正弦函数的值互为相反数。把各自的振幅乘进去再相加，就得到
+<a href="https://linyeanshu.github.io/signals-lab/">
+  <img src="assets/readme/two-tone.svg" alt="信号与系统实验室：10 Hz 采样时 7 Hz 分量混叠折叠至 3 Hz" width="100%" />
+</a>
 
-$$x[n]=(1-0.6)\sin(2\pi\cdot 3n/10)=0.4\sin(2\pi\cdot 3n/10).$$
+<br />
 
-比较振幅时请看图。播放器会分别归一化两段音频。封面用 Hz 标出了输入信号的两个频率，实验里的频谱横轴使用角频率，单位是 rad/s。要通过挑战，有效采样率必须大于 14 Hz 且不超过 16 Hz。
+**[▶ 打开实验室](https://linyeanshu.github.io/signals-lab/)** &nbsp;·&nbsp; **[▶ 直接试试双音混叠挑战](https://linyeanshu.github.io/signals-lab/#sampling?s=eyJ2IjoxLCJ2aWV3Ijoic2FtcGxpbmciLCJkYXRhIjp7InByZXNldElkIjoidHdvLXRvbmUiLCJmcyI6MTAsImNoYWxsZW5nZSI6dHJ1ZX19)** &nbsp;·&nbsp; **[⬇ 下载 Windows x64 v1.1.0](https://github.com/LINYEANSHU/signals-lab/releases/download/windows-v1.1.0/signals-lab-windows-x64.zip)**
 
-</details>
+</div>
 
-## 七个实验
+---
 
-点击下表中的链接，或在输入框外按数字键 **1–7** 切换实验。顶栏可以切换中英文。下表按当前源码编写，在线演示的版本可能稍早。
+> [!TIP]
+> **`v1.1.0` 更新亮点：** 大网格频谱扫描升级 FFT Chirp-Z 变换加速、傅里叶积分动画随当前游标实时积分、进度条拖拽与「共振寻峰挑战」、带音频试听的「双音混叠挑战」、单模块本地存档与分享链接、拉普拉斯 3D 曲面缓存复用，以及同步更新的 **Windows x64 `v1.1.0` 便携桌面版**。
 
-| 快捷键与实验 | 动手试试 |
+## ✨ 核心亮点
+
+| 特性 | 实际体验 |
 | --- | --- |
-| [1 · 傅里叶变换](https://linyeanshu.github.io/signals-lab/#fourier) | 把矩形脉冲拉宽，观察频谱零点如何靠拢。切换 CTFT 和 DTFT 预设，查看相位与 Parseval 能量校验。 |
-| [2 · 拉普拉斯 3D](https://linyeanshu.github.io/signals-lab/#laplace) | 把切面移到 σ = 0。若虚轴落在收敛域内，对照切面与傅里叶变换。3D 曲面需要 WebGL。 |
-| [3 · 变换原理动画](https://linyeanshu.github.io/signals-lab/#anim) | 点击频谱选定 ω₀，拖动「积分进度」暂停查看复平面轨迹，再点「看终值」。开启「共振寻峰挑战」，找出两个隐藏的峰。 |
-| [4 · 采样与混叠](https://linyeanshu.github.io/signals-lab/#sampling) | 改变采样率，对照采样点、周期重复的频谱和 sinc 重建波形。 |
-| [5 · 信号性质](https://linyeanshu.github.io/signals-lab/#props) | 让信号延迟，观察相位变化时幅度谱如何保持不变。也可以试试尺度变换、微分和卷积定理。 |
-| [6 · 卷积](https://linyeanshu.github.io/signals-lab/#conv) | 选两个矩形，点「找最大 \|y\|」停在三角形顶点。往回拖动进度条，看看两个矩形的重叠部分怎样缩小。 |
-| [7 · 系统与零极点](https://linyeanshu.github.io/signals-lab/#sys) | 在 s 或 z 平面移动极点，观察响应。试着设计一个因果稳定滤波器，使增益在 1 rad/s 处大于 0.75，在 4 rad/s 处小于 0.15。 |
+| **七大交互式实验模块** | 键盘 `1`–`7` 一键切换：傅里叶变换（CTFT/DTFT）、拉普拉斯 3D、变换原理动画、采样与混叠、信号性质、滑动卷积、系统与零极点。 |
+| **听得见的混叠与可拖拽动画** | 用 10 Hz 采样 3 Hz + 7 Hz 双音并直接试听重建音频（放大 110 倍至可听频段）；自由拖拽复平面积分轨迹，或在卷积中一键定位 `Max |y|` 峰值。 |
+| **自定义数学表达式** | 输入如 `exp(-t*t)` 的自定义波形，安全解析 `u`、`rect`、`tri`、归一化 `sinc` 与虚数单位 `j`。 |
+| **高性能数值内核** | 等距大频点网格采用 FFT Chirp-Z 变换加速，小网格/非等距网格保留直接积分，配有独立梯形积分回归校验。 |
+| **链接分享 + 离线桌面版** | 支持分模块本地存档、JSON 导入导出、图表 PNG 导出与 URL 参数分享；**Windows x64 `v1.1.0`** 七大实验完全离线可用。 |
 
-傅里叶积分和卷积动画都能用**空格键**播放或暂停。想换成自己的波形，可以先在连续时间傅里叶变换里输入 `exp(-t*t)`。[表达式解析器](src/lib/parser.ts) 使用受限的 mathjs 语法，支持 `u`、`rect`、`tri`、归一化的 `sinc` 和虚数单位 `j`。
+---
 
-**保存实验。** 每个模块可以在当前浏览器保存一份配置，也可以导出 JSON 换设备继续，或把图表导出为 PNG。「分享链接」会把实验参数写进网址。给同学发链接时建议从在线版生成，localhost 地址会指向对方自己的电脑。
+## 🎧 60 秒体验：7 Hz 的声音去哪了？
+
+1. 打开 **[双音混叠挑战](https://linyeanshu.github.io/signals-lab/#sampling?s=eyJ2IjoxLCJ2aWV3Ijoic2FtcGxpbmciLCJkYXRhIjp7InByZXNldElkIjoidHdvLXRvbmUiLCJmcyI6MTAsImNoYWxsZW5nZSI6dHJ1ZX19)**（用 10 Hz 采样 3 Hz + 7 Hz），先点「试听原信号」再点「试听重建」。
+2. 在「混叠折叠」一栏选 **3 Hz**——高频分量恰好折叠并重合到 3 Hz 上。
+3. 把采样率调至 **16 Hz** 重新试听，两个音瞬间分开；再试 **14 Hz**，每个采样点都精准落在 7 Hz 正弦波的过零点上，高音又消失了！
 
 <details>
-<summary>查看电脑和手机浏览器的界面</summary>
+<summary>为什么 10 Hz 采样后波幅也变小了？</summary>
 
-<img src="assets/readme/current-desktop.png" width="100%" alt="傅里叶实验在电脑上同时展示输入波形、幅度谱、相位谱和能量校验">
+预设信号为 `sin(2*pi*3*t) + 0.6*sin(2*pi*7*t)`。在采样时刻 $t = n/10$ 时，7 Hz 与 3 Hz 两项恰好反相，叠加结果为：
 
-<img src="assets/readme/current-mobile.png" width="390" alt="手机浏览器中纵向排列的傅里叶实验图表">
+$$x[n] = (1 - 0.6)\sin(2\pi \cdot 3n/10) = 0.4\sin(2\pi \cdot 3n/10).$$
+
+通过挑战需要将有效采样率保持在大于 14 Hz 且不超过 16 Hz。
 
 </details>
 
-## 本地运行
+---
 
-在仓库根目录执行以下命令。推荐使用与 [CI](.github/workflows/ci.yml) 一致的 Node.js 22 最新补丁版，也可以用 Node.js 24。
+## 🔬 七大实验速览（快捷键 `1`–`7`）
 
-```sh
+| 快捷键 · 实验 | 推荐玩法 |
+| --- | --- |
+| [1 · 傅里叶变换](https://linyeanshu.github.io/signals-lab/#fourier) | 拉宽矩形脉冲观察频谱零点靠拢；对照 CTFT / DTFT、相位谱与 Parseval 能量校验 |
+| [2 · 拉普拉斯 3D](https://linyeanshu.github.io/signals-lab/#laplace) | 将切面滑到 `σ = 0`（收敛域内），直观对比虚轴切面与傅里叶变换（WebGL） |
+| [3 · 变换原理动画](https://linyeanshu.github.io/signals-lab/#anim) | 点击频谱选定 `ω₀`，拖拽「积分进度」看复平面轨迹，挑战「共振寻峰」 |
+| [4 · 采样与混叠](https://linyeanshu.github.io/signals-lab/#sampling) | 实时调节采样率，对照采样点、周期延拓频谱、sinc 重建与音频试听 |
+| [5 · 信号性质](https://linyeanshu.github.io/signals-lab/#props) | 时移信号观察相位旋转而幅度谱不变；探索尺度变换、微分与卷积定理 |
+| [6 · 卷积](https://linyeanshu.github.io/signals-lab/#conv) | 选两个矩形波，点「找最大 \|y\|」停在三角顶点，拖拽进度条看重叠面积（空格播放/暂停） |
+| [7 · 系统与零极点](https://linyeanshu.github.io/signals-lab/#sys) | 在 `s`/`z` 平面拖动极点，完成因果稳定滤波器挑战（1 rad/s 增益 >0.75，4 rad/s <0.15） |
+
+---
+
+## 📦 快速开始
+
+### 方式一：下载 Windows x64 便携版（`v1.1.0`）
+
+1. 下载 **[signals-lab-windows-x64.zip（`windows-v1.1.0`）](https://github.com/LINYEANSHU/signals-lab/releases/download/windows-v1.1.0/signals-lab-windows-x64.zip)**。
+2. 完整解压后双击 **`Signals Lab.exe`**，七大实验均可完全离线运行。
+
+### 方式二：从源码本地启动（Node.js 22+ / 24+）
+
+```bash
+git clone https://github.com/LINYEANSHU/signals-lab.git
+cd signals-lab
 npm ci
 npm run dev
 ```
 
-打开 Vite 在终端显示的地址，通常为 [http://localhost:5173](http://localhost:5173)。按 **4**，点「载入挑战」，就能在本地复现开头的实验。计算在浏览器中完成，无需账号或后端。Plotly 和数学库体积较大，首次加载可能需要稍等片刻。
+打开 **http://localhost:5173**，按 `4` 进入采样与混叠实验。
 
-<details>
-<summary>测试、构建和预览</summary>
-
-```sh
-npm test
-npm run build
-npm run preview
+```bash
+npm test            # 运行数值回归测试（test/numeric.test.mjs）
+npm run build       # TypeScript 类型检查 + Vite 构建至 dist/
+npm run preview     # 预览生产构建
+node desktop/build.cjs  # 构建 Windows x64 便携版（需 Node.js 24+）
 ```
 
-构建时先检查 TypeScript 类型，再由 Vite 生成 `dist/`。开发模式还会运行九项[数学自检](src/lib/devtests.ts)，在浏览器控制台查看 `window.__devtestResults` 即可。
+---
 
-[数值计算模块](src/lib/numeric.ts) 对满足条件的大型等距频率网格使用基于 FFT 的 Chirp Z 变换，对小规模或非等距网格保留直接积分。[回归测试](test/numeric.test.mjs) 用独立的梯形积分逐点比对结果，并检查积分动画的终值。移动拉普拉斯切面时会复用[已计算的曲面](src/views/LaplaceLab.tsx)。
-
-</details>
-
-## Windows x64
-
-[**下载 v1.0.0 便携版 ZIP**](https://github.com/LINYEANSHU/signals-lab/releases/download/windows-v1.0.0/signals-lab-windows-x64.zip)。完整解压后双击 `Signals Lab.exe`，七个实验均可离线使用。
-
-[这个旧版本](https://github.com/LINYEANSHU/signals-lab/releases/tag/windows-v1.0.0) 尚无本地存档、分享链接、试听、挑战和新版动画控制。要复现开头的实验，在「采样·混叠」中选「双音」，手动把采样率从 10 Hz 调到 16 Hz。要打包当前源码，在 Windows x64 上使用 Node.js 24，从仓库根目录运行 [`node desktop/build.cjs`](desktop/build.cjs)，产物位于 `desktop/dist/`。
+## 🖼️ 界面预览
 
 <details>
-<summary>查看 Windows 版的拉普拉斯曲面</summary>
+<summary>展开查看 Windows 3D 拉普拉斯曲面、浏览器桌面端与移动端视图</summary>
 
-<img src="assets/readme/windows-desktop.webp" width="100%" alt="Windows 版展示拉普拉斯曲面、极点标记和可移动切面">
+<br />
+
+**Windows 桌面版 — 拉普拉斯 3D 曲面与可移动切面**
+
+![Signals Lab Windows 桌面版拉普拉斯曲面](assets/readme/windows-desktop.webp)
+
+**浏览器桌面端 — 傅里叶变换与能量校验**
+
+![Signals Lab 浏览器桌面端](assets/readme/current-desktop.png)
+
+**移动端布局**
+
+<img src="assets/readme/current-mobile.png" width="390" alt="Signals Lab 移动端界面" />
 
 </details>
 
-## 怎样解读图上的数值
+---
 
-- **有限观察窗。** CTFT 是数值近似，信号在窗口边缘仍未衰减时可能出现频谱泄漏。有限样本的 sinc 重建在边缘附近可能有误差，99% 能量带宽也是估计值。
-- **卷积。** 连续和离散时间的滑动演示都使用两个输入信号的实部做卷积。
-- **系统。** 连续时间仿真支持带直接项的一阶和二阶模型。即使限制了仿真时长，不稳定响应仍可能溢出。离散仿真将幅值限制在 ±10⁸。图形适合探索规律，数学结论还需解析验证。
+## 📋 数值边界说明
 
-项目使用 React、TypeScript、Vite、Plotly.js、mathjs 和 KaTeX。实验编排参考了 Oppenheim 与 Willsky 的《Signals and Systems》。
+- **有限观察窗：** 截断窗口上的数值 CTFT 可能产生频谱泄漏，有限样本 sinc 重建边缘存在误差，99% 能量带宽为近似估计值。
+- **系统与卷积：** 滑动卷积采用输入信号实部；连续系统仿真支持含直通项的一/二阶模型，离散仿真将幅值限制在 `±10⁸`。
+- 核心模块：[src/lib/numeric.ts](src/lib/numeric.ts) · [src/lib/parser.ts](src/lib/parser.ts) · [src/lib/devtests.ts](src/lib/devtests.ts) · [src/views/LaplaceLab.tsx](src/views/LaplaceLab.tsx) · [test/numeric.test.mjs](test/numeric.test.mjs)
 
-[LINYEANSHU](https://github.com/LINYEANSHU) · [MIT 许可](LICENSE) · 各依赖保留各自的许可。
+---
+
+## 贡献者
+
+- [LINYEANSHU](https://github.com/LINYEANSHU)
+
+## 许可与致谢
+
+[MIT](LICENSE) © 2026 LINYEANSHU。基于 React、TypeScript、Vite、Plotly.js、mathjs 与 KaTeX 构建（各依赖保留各自许可）。实验设计参考 Oppenheim & Willsky《Signals and Systems》。

@@ -1,98 +1,140 @@
-**English** · [简体中文](README.zh-CN.md)　|　[Open the lab](https://linyeanshu.github.io/signals-lab/) · [Run locally](#run-locally) · [Windows x64](#windows-x64)
+<div align="center">
 
-<a href="https://linyeanshu.github.io/signals-lab/"><img src="assets/readme/two-tone.svg" width="100%" alt="Signals &amp; Systems Lab. At 10 samples per second, the 7 Hz component folds onto the 3 Hz component."></a>
+# Signals Lab · Interactive Signals & Systems Workbench
 
-# Where did the 7 Hz tone go?
+**7 Visual DSP & Transform Experiments — FFT Chirp-Z Fourier, 3D Laplace s-Plane, Aliasing Audio, Sliding Convolution & Pole-Zero Filter Lab**
 
-**[Try the two-tone challenge](https://linyeanshu.github.io/signals-lab/#sampling?s=eyJ2IjoxLCJ2aWV3Ijoic2FtcGxpbmciLCJkYXRhIjp7InByZXNldElkIjoidHdvLXRvbmUiLCJmcyI6MTAsImNoYWxsZW5nZSI6dHJ1ZX19)** in Signals & Systems Lab. Sample a 3 Hz and 7 Hz signal at 10 Hz, listen to the reconstruction, then bring the missing tone back.
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Open_Signals_Lab-0891b2?style=for-the-badge&logo=googlechrome&logoColor=white)](https://linyeanshu.github.io/signals-lab/)
+[![Windows v1.1.0](https://img.shields.io/badge/Windows_x64-v1.1.0_Portable-0078d4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/LINYEANSHU/signals-lab/releases/tag/windows-v1.1.0)
+[![CI](https://img.shields.io/github/actions/workflow/status/LINYEANSHU/signals-lab/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/LINYEANSHU/signals-lab/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b?style=for-the-badge)](LICENSE)
 
-1. In **Sampling & Aliasing**, choose **Load challenge** if the challenge isn't open. Compare **Play Original** with **Play Reconstructed**. Playback scales both frequencies up by 110× so you can hear them.
-2. Look at **Aliasing fold**. Choose **3 Hz** for the higher tone. Both components now land at the same frequency.
-3. Set **Sampling rate** to **16 Hz** and listen again. The two tones separate. Now try **14 Hz**. Every sample lands on a zero crossing of the 7 Hz sine, so that tone disappears again.
+**English** · [简体中文](README.zh-CN.md) · [Releases](https://github.com/LINYEANSHU/signals-lab/releases) · [Windows Desktop v1.1.0](https://github.com/LINYEANSHU/signals-lab/releases/download/windows-v1.1.0/signals-lab-windows-x64.zip)
 
-<details>
-<summary>Why does the sampled signal also get smaller?</summary>
+<br />
 
-The preset is `sin(2*pi*3*t) + 0.6*sin(2*pi*7*t)`. At the sample times $t=n/10$, the 7 Hz sine equals the negative of the 3 Hz sine. Their samples combine to give
+<a href="https://linyeanshu.github.io/signals-lab/">
+  <img src="assets/readme/two-tone.svg" alt="Signals & Systems Lab — At 10 Hz sampling, the 7 Hz tone folds directly onto the 3 Hz tone" width="100%" />
+</a>
 
-$$x[n]=(1-0.6)\sin(2\pi\cdot 3n/10)=0.4\sin(2\pi\cdot 3n/10).$$
+<br />
 
-Check the amplitude on the graph. The audio player normalizes the clips separately. The cover shows the input tones in Hz, while the spectrum in this module uses radians per second. To pass the challenge, keep the effective sampling rate above 14 Hz and at or below 16 Hz.
+**[▶ Launch Signals Lab](https://linyeanshu.github.io/signals-lab/)** &nbsp;·&nbsp; **[▶ Try Two-Tone Aliasing Challenge](https://linyeanshu.github.io/signals-lab/#sampling?s=eyJ2IjoxLCJ2aWV3Ijoic2FtcGxpbmciLCJkYXRhIjp7InByZXNldElkIjoidHdvLXRvbmUiLCJmcyI6MTAsImNoYWxsZW5nZSI6dHJ1ZX19)** &nbsp;·&nbsp; **[⬇ Download Windows x64 v1.1.0](https://github.com/LINYEANSHU/signals-lab/releases/download/windows-v1.1.0/signals-lab-windows-x64.zip)**
 
-</details>
+</div>
 
-## Seven experiments
+---
 
-Select a link or press **1–7** outside a text field. Switch between Chinese and English in the header. The controls below describe the current source checkout. The hosted demo can lag behind.
+> [!TIP]
+> **What's New in `v1.1.0`:** FFT-based Chirp-Z transform acceleration for dense frequency sweeps, partial Fourier integral tracing up to the live cursor, scrubbing & **Resonance Hunt** peak seeking, interactive **Two-Tone Aliasing Challenge** with audio playback, per-module local checkpoints & shareable URL links, cached 3D Laplace surfaces, and an updated portable Windows x64 desktop build.
 
-| Key · Experiment | Try this |
+## ✨ Highlights
+
+| Capability | What You Get |
 | --- | --- |
-| [1 · Fourier Transform](https://linyeanshu.github.io/signals-lab/#fourier) | Widen a rectangular pulse and watch the spectral zeros move closer. Compare CTFT and DTFT presets, phase and the Parseval energy check. |
-| [2 · Laplace 3D](https://linyeanshu.github.io/signals-lab/#laplace) | Slide the surface slice to σ = 0. If the imaginary axis lies in the region of convergence, compare that slice with the Fourier transform. Requires WebGL. |
-| [3 · FT Integral Demo](https://linyeanshu.github.io/signals-lab/#anim) | Click the spectrum to set ω₀. Drag **Integration progress** to pause the complex trace, then choose **Show final**. Try **Resonance Hunt** to locate two hidden peaks. |
-| [4 · Sampling & Aliasing](https://linyeanshu.github.io/signals-lab/#sampling) | Change the sample rate and compare the sample markers, repeated spectra and sinc reconstruction. |
-| [5 · Properties](https://linyeanshu.github.io/signals-lab/#props) | Delay a signal. Watch the phase shift while the magnitude stays put. Then try scaling, differentiation or the convolution theorem. |
-| [6 · Convolution](https://linyeanshu.github.io/signals-lab/#conv) | Start with two rectangles. Click **Max \|y\|** to pause at the triangle’s tip. Drag the slider back to see the overlap shrink. |
-| [7 · Systems & Pole-Zero](https://linyeanshu.github.io/signals-lab/#sys) | Move poles in the s or z plane and inspect the response. In the filter challenge, keep a stable causal filter above 0.75 gain at 1 rad/s and below 0.15 at 4 rad/s. |
+| **7 Complete Interactive Labs** | Switch instantly with keys `1`–`7`: Fourier Transform (CTFT/DTFT), 3D Laplace s-Plane, FT Integral Animation, Sampling & Aliasing, Signal Properties, Sliding Convolution, and Pole-Zero Systems. |
+| **Hear Aliasing & Scrub Integrals** | Sample a 3 Hz + 7 Hz two-tone signal at 10 Hz, listen to the folded reconstruction (upscaled 110× into audible range), or scrub complex Fourier integration paths and jump straight to `Max |y|` in convolution. |
+| **Custom Math Expressions** | Type your own waveforms such as `exp(-t*t)` with a safe restricted mathjs grammar supporting `u`, `rect`, `tri`, normalized `sinc`, and complex `j`. |
+| **High-Speed Numerical Core** | Uses an FFT-based Chirp-Z transform for large uniform frequency grids (falling back to direct integration for small/irregular grids), validated by regression tests against trapezoidal sums. |
+| **Shareable & Offline Ready** | Save per-module checkpoints locally, export JSON or PNG charts, share deep-linked URL states, or run all 7 labs completely offline with **Windows x64 `v1.1.0`**. |
 
-Use **Space** to play or pause the integral and convolution animations. To try your own waveform, enter `exp(-t*t)` in continuous-time Fourier mode. The [expression parser](src/lib/parser.ts) accepts a restricted mathjs vocabulary, including `u`, `rect`, `tri`, normalized `sinc` and complex `j`.
+---
 
-**Keep an experiment.** Save one configuration per module in this browser, export JSON to revisit it elsewhere, or export a chart as PNG. **Share link** encodes the settings in the URL. Use the hosted app when sharing with classmates, since a localhost URL points to the reader’s own machine.
+## 🎧 60-Second Experiment: Where Did the 7 Hz Tone Go?
+
+1. Open the **[Two-Tone Challenge](https://linyeanshu.github.io/signals-lab/#sampling?s=eyJ2IjoxLCJ2aWV3Ijoic2FtcGxpbmciLCJkYXRhIjp7InByZXNldElkIjoidHdvLXRvbmUiLCJmcyI6MTAsImNoYWxsZW5nZSI6dHJ1ZX19)** (3 Hz + 7 Hz sampled at 10 Hz). Compare **Play Original** vs. **Play Reconstructed**.
+2. Inspect **Aliasing fold** and select **3 Hz** for the higher component — both tones collapse onto the same frequency.
+3. Raise **Sampling rate** to **16 Hz** to hear both tones separate, then test **14 Hz** where every sample hits a zero crossing of the 7 Hz sine and makes it vanish again!
 
 <details>
-<summary>View the desktop and mobile browser layouts</summary>
+<summary>Why does the sampled amplitude also shrink at 10 Hz?</summary>
 
-<img src="assets/readme/current-desktop.png" width="100%" alt="Fourier experiment with the input waveform, magnitude, phase and energy check">
+For `sin(2*pi*3*t) + 0.6*sin(2*pi*7*t)` sampled at $t = n/10$, the 7 Hz sine is exactly the negative of the 3 Hz sine, yielding:
 
-<img src="assets/readme/current-mobile.png" width="390" alt="The Fourier plots stacked vertically on a phone">
+$$x[n] = (1 - 0.6)\sin(2\pi \cdot 3n/10) = 0.4\sin(2\pi \cdot 3n/10).$$
+
+Passing the challenge requires keeping the effective sampling rate strictly above 14 Hz and at or below 16 Hz.
 
 </details>
 
-## Run locally
+---
 
-From the repository root, use a current Node.js 22 release to match [CI](.github/workflows/ci.yml), or Node.js 24.
+## 🔬 Seven Interactive Modules (`1`–`7`)
 
-```sh
+| Key · Module | What to Try |
+| --- | --- |
+| [1 · Fourier Transform](https://linyeanshu.github.io/signals-lab/#fourier) | Widen a rectangular pulse and watch spectral zeros tighten; compare CTFT/DTFT, phase & Parseval energy |
+| [2 · Laplace 3D](https://linyeanshu.github.io/signals-lab/#laplace) | Slide the plane to `σ = 0` inside the ROC and compare directly against the Fourier spectrum (WebGL) |
+| [3 · FT Integral Demo](https://linyeanshu.github.io/signals-lab/#anim) | Click the spectrum to set `ω₀`, scrub **Integration progress**, or play **Resonance Hunt** |
+| [4 · Sampling & Aliasing](https://linyeanshu.github.io/signals-lab/#sampling) | Vary `fs` and watch spectral replicas, sample markers, sinc reconstruction & audio playback |
+| [5 · Properties](https://linyeanshu.github.io/signals-lab/#props) | Delay a waveform and watch phase tilt while magnitude stays invariant; test scaling & differentiation |
+| [6 · Convolution](https://linyeanshu.github.io/signals-lab/#conv) | Convolve two rectangles, jump to **Max \|y\|** at the triangle peak, and scrub overlap (`Space` play/pause) |
+| [7 · Systems & Pole-Zero](https://linyeanshu.github.io/signals-lab/#sys) | Drag poles/zeros in `s` or `z` plane; beat the causal filter challenge (`>0.75` @ 1 rad/s, `<0.15` @ 4 rad/s) |
+
+---
+
+## 📦 Quick Start
+
+### Option 1 — Portable Windows x64 Desktop (`v1.1.0`)
+
+1. Download **[signals-lab-windows-x64.zip (`windows-v1.1.0`)](https://github.com/LINYEANSHU/signals-lab/releases/download/windows-v1.1.0/signals-lab-windows-x64.zip)**.
+2. Extract the entire archive and launch **`Signals Lab.exe`** — all 7 labs run offline.
+
+### Option 2 — Run Locally From Source (Node.js 22+ / 24+)
+
+```bash
+git clone https://github.com/LINYEANSHU/signals-lab.git
+cd signals-lab
 npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite, usually [http://localhost:5173](http://localhost:5173). Press **4** and choose **Load challenge** to repeat the opening experiment. The app runs in your browser without an account or backend. Plotly and the math libraries can make the first load take a moment.
+Open **http://localhost:5173** and press `4` to jump into Sampling & Aliasing.
 
-<details>
-<summary>Test, build and preview</summary>
-
-```sh
-npm test
-npm run build
-npm run preview
+```bash
+npm test            # numerical regression checks (test/numeric.test.mjs)
+npm run build       # TypeScript type-check + Vite production build -> dist/
+npm run preview     # preview production build
+node desktop/build.cjs  # Windows x64 portable Electron build (Node.js 24+)
 ```
 
-The build type-checks TypeScript before Vite writes `dist/`. Development mode also runs nine [math checks](src/lib/devtests.ts). Inspect `window.__devtestResults` in the browser console.
+---
 
-The [numerical core](src/lib/numeric.ts) uses an FFT-based chirp Z transform for suitable large, uniformly spaced frequency grids. It keeps direct integration for small or irregular grids. [Regression tests](test/numeric.test.mjs) compare results against independent trapezoidal sums and check the integral animation’s final value. Moving the Laplace slice reuses the [computed surface](src/views/LaplaceLab.tsx).
-
-</details>
-
-## Windows x64
-
-[**Download the portable v1.0.0 ZIP**](https://github.com/LINYEANSHU/signals-lab/releases/download/windows-v1.0.0/signals-lab-windows-x64.zip). Extract the entire archive and open `Signals Lab.exe`. All seven modules work offline.
-
-This [older release](https://github.com/LINYEANSHU/signals-lab/releases/tag/windows-v1.0.0) predates local checkpoints, share links, audio, challenges and the newer animation controls. To try the example in v1.0.0, select **Two tones** in Sampling and change the rate from 10 to 16 Hz manually. To package the current source on Windows x64, use Node.js 24 and run [`node desktop/build.cjs`](desktop/build.cjs) from the repository root. The output goes to `desktop/dist/`.
+## 🖼️ Interface Gallery
 
 <details>
-<summary>See the Laplace surface in the Windows app</summary>
+<summary>Expand Windows Laplace 3D, browser desktop, and mobile views</summary>
 
-<img src="assets/readme/windows-desktop.webp" width="100%" alt="Windows app showing the Laplace surface, pole marker and movable slice">
+<br />
+
+**Windows Desktop App — 3D Laplace Surface & Movable Slice**
+
+![Signals Lab Windows desktop Laplace surface](assets/readme/windows-desktop.webp)
+
+**Browser Desktop View — Fourier Transform & Energy Check**
+
+![Signals Lab browser desktop view](assets/readme/current-desktop.png)
+
+**Mobile Layout**
+
+<img src="assets/readme/current-mobile.png" width="390" alt="Signals Lab mobile view" />
 
 </details>
 
-## Reading the plots
+---
 
-- **Finite windows.** The CTFT is a numerical approximation. Signals that extend beyond the window can produce spectral leakage. Finite sinc reconstruction can show errors near the edges. The 99% energy bandwidth is an estimate.
-- **Convolution.** The sliding demo convolves the real parts of its inputs in both continuous and discrete time.
-- **Systems.** Continuous-time simulation covers first- and second-order models with direct feedthrough. The time window is finite, but unstable responses can still overflow. The discrete simulation clips amplitudes at ±10⁸. Use the plots for exploration and check conclusions analytically.
+## 📋 Numerical Notes
 
-Built with React, TypeScript, Vite, Plotly.js, mathjs and KaTeX. The experiments draw on Oppenheim and Willsky’s *Signals and Systems*.
+- **Finite Windows:** Numerical CTFT on truncated supports can exhibit spectral leakage; finite sinc reconstruction can show edge error; 99% energy bandwidth is an estimate.
+- **Systems & Convolution:** Sliding convolution uses real parts; continuous-time simulation supports 1st/2nd-order models with direct feedthrough, while discrete simulation clips amplitudes at `±10⁸`.
+- Key modules: [src/lib/numeric.ts](src/lib/numeric.ts) · [src/lib/parser.ts](src/lib/parser.ts) · [src/lib/devtests.ts](src/lib/devtests.ts) · [src/views/LaplaceLab.tsx](src/views/LaplaceLab.tsx) · [test/numeric.test.mjs](test/numeric.test.mjs)
 
-[LINYEANSHU](https://github.com/LINYEANSHU) · [MIT license](LICENSE) · Dependencies retain their own licenses.
+---
+
+## Contributors
+
+- [LINYEANSHU](https://github.com/LINYEANSHU)
+
+## License & Credits
+
+[MIT](LICENSE) © 2026 LINYEANSHU. Built with React, TypeScript, Vite, Plotly.js, mathjs, and KaTeX (each retaining its own license). Experiments draw on Oppenheim & Willsky's *Signals and Systems*.
